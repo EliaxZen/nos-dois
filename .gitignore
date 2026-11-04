@@ -51,3 +51,8 @@ nos-dois-apk.apk
 phone-test/
 *.log
 .gradle/
+
+# GitHub Actions (reativar depois do scope workflow)
+.github/workflows/
+.github-local/
+
