@@ -2,13 +2,78 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "Expo: Start (QR + Metro)",
+      "label": "Nós Dois: Dev Windows (Emulador + Expo Go)",
       "type": "shell",
-      "command": "npx expo start",
+      "command": "npm.cmd run dev",
       "options": {
         "cwd": "${workspaceFolder}",
+        "shell": {
+          "executable": "C:\\Windows\\System32\\cmd.exe",
+          "args": ["/d", "/c"]
+        },
         "env": {
-          "EXPO_NO_TELEMETRY": "1"
+          "EXPO_NO_TELEMETRY": "1",
+          "ANDROID_HOME": "C:\\Android\\sdk",
+          "ANDROID_SDK_ROOT": "C:\\Android\\sdk",
+          "NOS_DOIS_AVD": "NosDoisPixel35",
+          "BROWSER": "none"
+        }
+      },
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "expo-dev",
+        "pattern": { "regexp": "^$" },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": ".",
+          "endsPattern": "(Metro waiting|Waiting on|exp://|localhost:8081|Opening on Android|Using Expo Go|Web is waiting)"
+        }
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "group": "expo",
+        "focus": true
+      }
+    },
+    {
+      "label": "Nós Dois: Abrir Preview no Cursor",
+      "dependsOn": ["Nós Dois: Dev Windows (Emulador + Expo Go)"],
+      "dependsOrder": "sequence",
+      "type": "shell",
+      "command": "powershell -NoProfile -ExecutionPolicy Bypass -Command \"Start-Sleep -Seconds 2; Start-Process 'cursor' -ArgumentList 'vscode://vscode.simple-browser/show?url=http%3A%2F%2Flocalhost%3A8081'\"",
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "shell": {
+          "executable": "C:\\Windows\\System32\\cmd.exe",
+          "args": ["/d", "/c"]
+        }
+      },
+      "presentation": {
+        "reveal": "silent",
+        "panel": "shared",
+        "close": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Expo: Start (QR + Metro)",
+      "type": "shell",
+      "command": "npx.cmd expo start --port 8081",
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "shell": {
+          "executable": "C:\\Windows\\System32\\cmd.exe",
+          "args": ["/d", "/c"]
+        },
+        "env": {
+          "EXPO_NO_TELEMETRY": "1",
+          "ANDROID_HOME": "C:\\Android\\sdk",
+          "ANDROID_SDK_ROOT": "C:\\Android\\sdk"
         }
       },
       "isBackground": true,
@@ -28,11 +93,69 @@
       }
     },
     {
-      "label": "Expo: Start Web (preview no Cursor)",
+      "label": "Expo: Android (Expo Go)",
       "type": "shell",
-      "command": "npx expo start --web --port 8081",
+      "command": "npx.cmd expo start --android --port 8081",
       "options": {
         "cwd": "${workspaceFolder}",
+        "shell": {
+          "executable": "C:\\Windows\\System32\\cmd.exe",
+          "args": ["/d", "/c"]
+        },
+        "env": {
+          "EXPO_NO_TELEMETRY": "1",
+          "ANDROID_HOME": "C:\\Android\\sdk",
+          "ANDROID_SDK_ROOT": "C:\\Android\\sdk"
+        }
+      },
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "expo-android",
+        "pattern": { "regexp": "^$" },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": ".",
+          "endsPattern": "(Metro waiting|Waiting on|exp://|Opening on Android|Using Expo Go)"
+        }
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "group": "expo"
+      }
+    },
+    {
+      "label": "Emulador: Subir AVD",
+      "type": "shell",
+      "command": "npm.cmd run emulator",
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "shell": {
+          "executable": "C:\\Windows\\System32\\cmd.exe",
+          "args": ["/d", "/c"]
+        },
+        "env": {
+          "ANDROID_HOME": "C:\\Android\\sdk",
+          "ANDROID_SDK_ROOT": "C:\\Android\\sdk",
+          "NOS_DOIS_AVD": "NosDoisPixel35"
+        }
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Expo: Start Web (preview no Cursor)",
+      "type": "shell",
+      "command": "npx.cmd expo start --web --port 8081",
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "shell": {
+          "executable": "C:\\Windows\\System32\\cmd.exe",
+          "args": ["/d", "/c"]
+        },
         "env": {
           "EXPO_NO_TELEMETRY": "1",
           "BROWSER": "none"
@@ -55,12 +178,18 @@
       }
     },
     {
-      "label": "Expo: Abrir Preview no Simple Browser",
+      "label": "Setup Windows (PATH + SDK)",
       "type": "shell",
-      "command": "echo Abrindo preview...",
-      "dependsOn": ["Expo: Start Web (preview no Cursor)"],
+      "command": "npm.cmd run setup:windows",
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "shell": {
+          "executable": "C:\\Windows\\System32\\cmd.exe",
+          "args": ["/d", "/c"]
+        }
+      },
       "presentation": {
-        "reveal": "silent",
+        "reveal": "always",
         "panel": "shared"
       },
       "problemMatcher": []
@@ -68,9 +197,13 @@
     {
       "label": "Testes unitários",
       "type": "shell",
-      "command": "npm test",
+      "command": "npm.cmd test",
       "options": {
-        "cwd": "${workspaceFolder}"
+        "cwd": "${workspaceFolder}",
+        "shell": {
+          "executable": "C:\\Windows\\System32\\cmd.exe",
+          "args": ["/d", "/c"]
+        }
       },
       "group": {
         "kind": "test",
@@ -85,9 +218,13 @@
     {
       "label": "Lint (ESLint)",
       "type": "shell",
-      "command": "npm run lint",
+      "command": "npm.cmd run lint",
       "options": {
-        "cwd": "${workspaceFolder}"
+        "cwd": "${workspaceFolder}",
+        "shell": {
+          "executable": "C:\\Windows\\System32\\cmd.exe",
+          "args": ["/d", "/c"]
+        }
       },
       "presentation": {
         "reveal": "always",
@@ -98,9 +235,13 @@
     {
       "label": "Formatar (Prettier)",
       "type": "shell",
-      "command": "npm run format",
+      "command": "npm.cmd run format",
       "options": {
-        "cwd": "${workspaceFolder}"
+        "cwd": "${workspaceFolder}",
+        "shell": {
+          "executable": "C:\\Windows\\System32\\cmd.exe",
+          "args": ["/d", "/c"]
+        }
       },
       "presentation": {
         "reveal": "silent",

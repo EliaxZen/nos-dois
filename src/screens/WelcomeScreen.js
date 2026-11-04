@@ -1,90 +1,131 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+import * as Haptics from 'expo-haptics';
 import { useApp } from '../context/AppContext';
-import { colors, font, people } from '../theme';
+import { colors, people, radius, space, type } from '../theme';
 import { Screen, useLayout } from '../ui/layout';
-import { FadeIn, PressableScale } from '../ui/motion';
+import { FadeIn, PressableScale, ScreenExit } from '../ui/motion';
 import { Avatar, CoupleAvatars } from '../ui/primitives';
 
 export default function WelcomeScreen() {
-  const { chooseWho } = useApp();
-  const { compact, titleSize } = useLayout();
+  const { chooseWho, who, coupleCode } = useApp();
+  const { compact } = useLayout();
+  const router = useRouter();
+  const [departing, setDeparting] = useState(false);
+
+  useEffect(() => {
+    if (departing) return undefined;
+    if (who && coupleCode) router.replace('/home');
+    else if (who) router.replace('/pair');
+    return undefined;
+  }, [who, coupleCode, router, departing]);
+
+  const pick = async (personId) => {
+    if (departing) return;
+    setDeparting(true);
+    Haptics.selectionAsync().catch(() => {});
+    try {
+      await chooseWho(personId);
+    } catch (_err) {
+      setDeparting(false);
+      return;
+    }
+    // Deixa a saída respirar antes do Pair entrar (continuidade).
+    setTimeout(() => {
+      router.replace('/pair');
+    }, 220);
+  };
 
   return (
-    <Screen scroll>
-      <FadeIn>
-        <LinearGradient colors={['#F4D5E4', '#E8D4F0', colors.bg]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
-          <CoupleAvatars size={48} />
-          <Text style={styles.kicker}>o cantinho de vocês</Text>
-          <Text style={[styles.title, { fontSize: titleSize, lineHeight: titleSize + 6 }]}>Elias & Érica</Text>
-          <View style={styles.heartsRow}>
-            <Ionicons name="heart" size={12} color={colors.lilac} />
-            <Text style={styles.hearts} numberOfLines={1}>agenda calma, só dos dois</Text>
-            <Ionicons name="heart" size={12} color={colors.rose} />
-          </View>
-          <Text style={styles.sub}>
-            Combina o fim de semana, o filme, o café. Sem pressa, sem barulho — só o que importa para vocês.
-          </Text>
-        </LinearGradient>
-      </FadeIn>
+    <ScreenExit active={departing}>
+      <Screen scroll>
+        <FadeIn>
+          <LinearGradient
+            colors={[colors.blush, colors.lilacSoft, colors.bg]}
+            start={{ x: 0.1, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={[styles.hero, compact && styles.heroCompact]}
+          >
+            <CoupleAvatars size={compact ? 60 : 72} />
+            <Text style={styles.brand} accessibilityRole="header">
+              Nós Dois
+            </Text>
+            <Text style={styles.names}>Elias & Érica</Text>
+            <Text style={styles.sub}>A agenda calma dos dois. Sem feed. Sem barulho.</Text>
+          </LinearGradient>
+        </FadeIn>
 
-      <Text style={styles.ask}>Quem está com este celular agora?</Text>
-      <View style={[styles.row, compact && styles.rowWrap]}>
-        {Object.values(people).map((person, index) => (
-          <FadeIn key={person.id} delay={80 + index * 80} style={compact ? styles.cardFull : styles.cardFlex}>
-            <PressableScale
-              center
-              style={[styles.card, { borderColor: person.color, flex: 1 }]}
-              onPress={() => chooseWho(person.id).catch(() => {})}
-            >
-              <Avatar personId={person.id} size={52} />
-              <Text style={[styles.name, { color: person.color }]}>{person.name}</Text>
-              <Text style={styles.hint}>este sou eu</Text>
-            </PressableScale>
-          </FadeIn>
-        ))}
-      </View>
-    </Screen>
+        <Text style={styles.ask} accessibilityRole="header">
+          Quem está com este celular?
+        </Text>
+        <Text style={styles.askHint}>Isso fica só neste aparelho — dá para trocar depois.</Text>
+
+        <View style={[styles.row, compact && styles.rowWrap]}>
+          {Object.values(people).map((person, index) => {
+            const soft = person.id === 'elias' ? colors.lilacSoft : colors.blush;
+            return (
+              <FadeIn key={person.id} delay={50 + index * 60} style={compact ? styles.cardFull : styles.cardFlex}>
+                <PressableScale
+                  center
+                  disabled={departing}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Sou ${person.name}`}
+                  style={[styles.card, { backgroundColor: soft, borderColor: person.color }]}
+                  onPress={() => pick(person.id)}
+                >
+                  <Avatar personId={person.id} size={60} />
+                  <Text style={[styles.name, { color: person.color }]}>{person.name}</Text>
+                  <Text style={styles.hint}>este sou eu</Text>
+                </PressableScale>
+              </FadeIn>
+            );
+          })}
+        </View>
+      </Screen>
+    </ScreenExit>
   );
 }
 
 const styles = StyleSheet.create({
   hero: {
-    borderRadius: 28,
-    padding: 24,
-    marginTop: 18,
-    alignItems: 'flex-start',
+    borderRadius: radius.xl,
+    paddingTop: space.xxl + 8,
+    paddingBottom: space.xl,
+    paddingHorizontal: space.xl,
+    marginTop: space.md,
+    minHeight: 248,
+    justifyContent: 'flex-end',
   },
-  kicker: {
+  heroCompact: {
+    paddingTop: space.xxl,
+    paddingHorizontal: space.lg,
+    minHeight: 220,
+  },
+  brand: { ...type.display, marginTop: space.lg, letterSpacing: -0.8 },
+  names: {
+    ...type.titleSm,
     color: colors.roseDark,
-    fontWeight: '700',
-    letterSpacing: 1.4,
-    textTransform: 'uppercase',
-    fontSize: 12,
-    marginTop: 12,
-    marginBottom: 8,
-    fontFamily: font,
+    marginTop: 6,
+    fontWeight: '600',
   },
-  title: { color: colors.ink, fontWeight: '700', fontFamily: font },
-  heartsRow: { marginTop: 8, flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', maxWidth: '100%' },
-  hearts: { color: colors.lilac, fontFamily: font, fontSize: 13, fontWeight: '700', letterSpacing: 0.4, flexShrink: 1 },
-  sub: { marginTop: 10, color: colors.muted, fontSize: 16, lineHeight: 24, fontFamily: font, maxWidth: 420 },
-  ask: { marginTop: 28, marginBottom: 12, color: colors.ink, fontWeight: '700', fontSize: 16, fontFamily: font, lineHeight: 22 },
-  row: { flexDirection: 'row', gap: 12 },
+  sub: { ...type.body, color: colors.ink, opacity: 0.78, marginTop: space.md, maxWidth: 320 },
+  ask: { ...type.section, marginTop: space.xxl },
+  askHint: { ...type.meta, marginTop: space.xs, marginBottom: space.lg },
+  row: { flexDirection: 'row', gap: space.md },
   rowWrap: { flexDirection: 'column' },
   cardFlex: { flex: 1 },
+  cardFull: { width: '100%' },
   card: {
-    backgroundColor: colors.card,
-    borderRadius: 26,
-    paddingVertical: 24,
+    borderRadius: radius.lg,
+    paddingVertical: space.xl + 4,
     alignItems: 'center',
-    borderWidth: 2,
+    borderWidth: 1,
     minHeight: 176,
     justifyContent: 'center',
+    flex: 1,
   },
-  cardFull: { width: '100%' },
-  name: { marginTop: 10, fontSize: 22, fontWeight: '700', fontFamily: font },
-  hint: { marginTop: 4, color: colors.muted, fontSize: 13, fontFamily: font },
+  name: { ...type.titleSm, marginTop: space.md },
+  hint: { ...type.meta, marginTop: 4 },
 });

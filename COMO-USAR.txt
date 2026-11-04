@@ -10,18 +10,44 @@ Como vocês se conectam
 - O outro entra com o mesmo código
 - Em alguns segundos os dois veem a mesma agenda
 
-Testar agora no celular
-- Instala o Expo Go
-- Nesta pasta: npx expo start
-- Lê o QR Code nos dois Androids
+=====================================
+WINDOWS (recomendado) — Expo Go + Emulador
+=====================================
 
-Gerar o APK sem Expo EAS e sem Android Studio
-1. Abre o GitHub Desktop e publica esta pasta num repositório privado
+Uma vez (configura PATH / ANDROID_HOME / AVD):
+  npm run setup:windows
+
+Depois, um comando só (sobe emulador + Metro + Expo Go):
+  npm run dev
+
+No Cursor/VS Code:
+  Terminal > Executar Tarefa... > "Nós Dois: Dev Windows (Emulador + Expo Go)"
+  (ou Ctrl+Shift+B — é a build padrão)
+  Preview no painel: http://localhost:8081 (Simple Browser ao lado)
+  Emulador Android: janela NosDoisPixel35 com Expo Go
+
+Se o terminal reclamar de ExecutionPolicy / npm.ps1:
+  as tasks ja usam cmd.exe + npm.cmd (nao depende do PowerShell)
+
+Atalhos úteis
+  npm run emulator     só sobe o AVD (janela visível)
+  npm start            Metro + QR (celular físico com Expo Go)
+  npm run go           Metro e abre no Android/Expo Go
+  npm run start:clear  limpa cache do Metro
+  npm run web          preview no navegador
+
+Celular físico
+- Instala o Expo Go na Play Store
+- npm start
+- Lê o QR Code (mesma Wi-Fi do PC)
+
+Emulador
+- AVD padrão: NosDoisPixel35 (variável NOS_DOIS_AVD)
+- Use a janela do emulador Android — clique e gestos funcionam normal
+
+=====================================
+APK sem Expo EAS (GitHub Actions)
+=====================================
+1. Publica esta pasta num repositório privado
 2. No GitHub: Actions > Gerar APK > Run workflow
-3. Quando terminar, baixa o arquivo nos-dois-apk
-4. Os dois instalam o mesmo APK (permitir app de origem desconhecida)
-
-Esse fluxo é o mesmo dos projetos open source:
-- https://github.com/GregPetropoulos/Android-APK-NO-EAS
-- https://github.com/android-actions/setup-android
-- https://github.com/hisaabo/hisaabo/blob/main/.github/workflows/build-android.yml
+3. Baixa nos-dois-apk e instala nos dois Androids

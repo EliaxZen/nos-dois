@@ -1,30 +1,102 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
+import { useRouter } from 'expo-router';
 import { useApp } from '../context/AppContext';
-import { colors, font, otherPerson, personName } from '../theme';
+import { explainCoupleCode, explainPairNetworkError } from '../lib/pairCode';
+import { colors, otherPerson, personName, radius, space, type } from '../theme';
 import { Screen, useLayout } from '../ui/layout';
 import { FadeIn } from '../ui/motion';
-import { Avatar, Button } from '../ui/primitives';
+import { Avatar, Button, CoupleAvatars } from '../ui/primitives';
 
 export default function PairScreen() {
-  const { who, createCouple, joinCouple, chooseWho } = useApp();
-  const { titleSize, compact } = useLayout();
+  const { who, coupleCode, prepareCouple, commitCouple, joinCouple, chooseWho } = useApp();
+  const { compact } = useLayout();
+  const router = useRouter();
   const [code, setCode] = useState('');
+  const [sharedCode, setSharedCode] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [copied, setCopied] = useState(false);
   const other = otherPerson(who);
+
+  useEffect(() => {
+    if (!who) router.replace('/welcome');
+    else if (coupleCode) router.replace('/home');
+  }, [who, coupleCode, router]);
 
   const run = async (fn) => {
     setError('');
     setLoading(true);
     try {
-      await fn();
+      return await fn();
     } catch (err) {
-      setError(err.message || 'Não deu para conectar.');
+      setError(explainPairNetworkError(err, other.name));
+      return null;
     } finally {
       setLoading(false);
     }
   };
+
+  if (!who) return null;
+
+  if (sharedCode) {
+    return (
+      <Screen scroll>
+        <FadeIn>
+          <View style={styles.shareTop}>
+            <CoupleAvatars size={52} />
+            <Text style={styles.title}>Manda este código para {other.name}</Text>
+            <Text style={styles.sub}>
+              Com ele, os dois abrem a mesma agenda. O código não expira — pode mandar por WhatsApp ou anotar.
+            </Text>
+          </View>
+        </FadeIn>
+
+        <FadeIn delay={80}>
+          <View style={styles.codeBox}>
+            <Text
+              style={[styles.code, compact && styles.codeCompact]}
+              selectable
+              accessibilityLabel={`Código ${sharedCode}`}
+            >
+              {sharedCode}
+            </Text>
+            <Text style={styles.codeHint}>três + hífen + três</Text>
+          </View>
+        </FadeIn>
+
+        <FadeIn delay={140}>
+          <View style={{ height: space.md }} />
+          <Button
+            label={copied ? 'Código copiado' : 'Copiar código'}
+            icon={copied ? 'checkmark' : 'copy-outline'}
+            variant="outline"
+            onPress={async () => {
+              try {
+                await Clipboard.setStringAsync(sharedCode);
+                setCopied(true);
+                setTimeout(() => setCopied(false), 1600);
+              } catch (_err) {
+                setError('Não deu para copiar. Anota o código que está na tela e manda para ' + other.name + '.');
+              }
+            }}
+          />
+          <Button
+            label={loading ? 'abrindo…' : 'Já mandei — abrir a agenda'}
+            icon="heart"
+            loading={loading}
+            onPress={() => run(() => commitCouple(sharedCode))}
+          />
+          {error ? (
+            <Text style={styles.error} accessibilityLiveRegion="polite" accessibilityRole="alert">
+              {error}
+            </Text>
+          ) : null}
+        </FadeIn>
+      </Screen>
+    );
+  }
 
   return (
     <Screen scroll>
@@ -32,74 +104,133 @@ export default function PairScreen() {
         <View style={styles.top}>
           <Avatar personId={who} size={48} />
           <Text style={styles.hello}>Oi, {personName(who)}</Text>
-          <Text style={[styles.title, { fontSize: titleSize, lineHeight: titleSize + 6 }]}>Chama {other.name}</Text>
+          <Text style={styles.title}>O cantinho com {other.name}</Text>
           <Text style={styles.sub}>
-            Um cria o espaço e manda o código. O outro entra com o mesmo. Aí a agenda fica uma só — calma, dos dois.
+            Um cria o espaço e manda o código. O outro cola o código neste celular. Em segundos a agenda é a mesma nos
+            dois.
           </Text>
         </View>
       </FadeIn>
 
-      <Button
-        label={loading ? 'preparando o cantinho…' : 'Criar nosso cantinho'}
-        icon="heart"
-        loading={loading}
-        onPress={() => run(createCouple)}
-      />
+      <FadeIn delay={100}>
+        <Button
+          label={loading ? 'preparando…' : 'Criar nosso cantinho'}
+          icon="heart"
+          loading={loading}
+          onPress={() =>
+            run(async () => {
+              const next = await prepareCouple();
+              if (next) setSharedCode(next);
+            })
+          }
+        />
+      </FadeIn>
 
-      <Text style={styles.or}>já temos um código</Text>
-      <TextInput
-        value={code}
-        onChangeText={setCode}
-        placeholder="ABC-DEF"
-        placeholderTextColor={colors.muted}
-        autoCapitalize="characters"
-        style={[styles.input, compact && styles.inputCompact]}
-        maxLength={8}
-      />
-      <View style={{ height: 10 }} />
+      <FadeIn delay={160}>
+        <View style={styles.joinCard}>
+          <Text style={styles.joinTitle}>Já tenho o código</Text>
+          <Text style={styles.joinHint}>
+            Cola o que {other.name} te mandou — 6 caracteres, no formato ABC-DEF.
+          </Text>
+          <TextInput
+            value={code}
+            onChangeText={(value) => {
+              setCode(value);
+              if (error) setError('');
+            }}
+            placeholder="ABC-DEF"
+            placeholderTextColor={colors.muted}
+            autoCapitalize="characters"
+            autoCorrect={false}
+            accessibilityLabel="Código do casal"
+            accessibilityHint="Seis caracteres no formato ABC hífen DEF"
+            style={[styles.input, compact && styles.inputCompact, error ? styles.inputError : null]}
+            maxLength={8}
+            returnKeyType="done"
+            onSubmitEditing={() => {
+              const check = explainCoupleCode(code);
+              if (!check.ok) {
+                setError(check.message);
+                return;
+              }
+              run(() => joinCouple(check.code));
+            }}
+          />
+          <View style={{ height: space.md }} />
+          <Button
+            label={loading ? 'entrando…' : 'Entrar no espaço'}
+            variant="outline"
+            icon="enter-outline"
+            loading={loading}
+            onPress={() => {
+              const check = explainCoupleCode(code);
+              if (!check.ok) {
+                setError(check.message);
+                return;
+              }
+              run(() => joinCouple(check.code));
+            }}
+          />
+        </View>
+      </FadeIn>
+
+      {error ? (
+        <Text style={styles.error} accessibilityLiveRegion="polite" accessibilityRole="alert">
+          {error}
+        </Text>
+      ) : null}
+
+      <View style={{ height: space.xl }} />
       <Button
-        label={loading ? 'entrando no espaço…' : 'Entrar no espaço'}
-        variant="outline"
-        icon="enter-outline"
-        loading={loading}
-        onPress={() => run(() => joinCouple(code))}
+        label={`Não sou ${personName(who)}`}
+        variant="ghost"
+        onPress={() => chooseWho(null).catch(() => {})}
       />
-      {error ? <Text style={styles.error}>{error}</Text> : null}
-      <View style={{ height: 16 }} />
-      <Button label={`Não sou ${personName(who)}`} variant="ghost" onPress={() => chooseWho(null).catch(() => {})} />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  top: { paddingTop: 28, paddingBottom: 22 },
-  hello: { marginTop: 12, color: colors.rose, fontWeight: '700', fontFamily: font, lineHeight: 20 },
-  title: { fontWeight: '700', color: colors.ink, marginTop: 4, fontFamily: font },
-  sub: { marginTop: 10, color: colors.muted, fontSize: 16, lineHeight: 24, fontFamily: font },
-  or: {
-    marginTop: 28,
-    marginBottom: 10,
-    color: colors.muted,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-    fontSize: 12,
-    fontFamily: font,
+  top: { paddingTop: space.xxl, paddingBottom: space.xl },
+  shareTop: { paddingTop: space.xxl, paddingBottom: space.lg },
+  hello: { ...type.meta, color: colors.roseDark, fontWeight: '600', marginTop: space.md },
+  title: { ...type.title, marginTop: space.sm },
+  sub: { ...type.bodyMuted, marginTop: space.sm, maxWidth: 360 },
+  codeBox: {
+    backgroundColor: colors.teal,
+    borderRadius: radius.xl,
+    paddingVertical: space.xl,
+    paddingHorizontal: space.lg,
+    alignItems: 'center',
   },
-  input: {
+  code: { ...type.display, color: colors.white, letterSpacing: 4, textAlign: 'center' },
+  codeCompact: { fontSize: 30, lineHeight: 36, letterSpacing: 2 },
+  codeHint: { ...type.meta, marginTop: space.sm, color: colors.okSoft, textAlign: 'center' },
+  joinCard: {
+    marginTop: space.xl,
     backgroundColor: colors.card,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: space.lg,
+  },
+  joinTitle: { ...type.section },
+  joinHint: { ...type.meta, marginTop: space.xs, marginBottom: space.md },
+  input: {
+    backgroundColor: colors.soft,
     borderColor: colors.border,
     borderWidth: 1,
-    borderRadius: 18,
-    paddingHorizontal: 16,
+    borderRadius: radius.md,
+    paddingHorizontal: space.lg,
     minHeight: 56,
-    fontSize: 20,
-    letterSpacing: 3,
+    fontSize: 22,
+    letterSpacing: 4,
     color: colors.ink,
     fontWeight: '700',
-    fontFamily: font,
+    fontFamily: type.body.fontFamily,
     textAlign: 'center',
   },
-  inputCompact: { fontSize: 18, letterSpacing: 2 },
-  error: { marginTop: 14, color: colors.danger, fontWeight: '600', fontFamily: font },
+  inputCompact: { fontSize: 20, letterSpacing: 3 },
+  inputError: { borderColor: colors.danger },
+  error: { ...type.meta, marginTop: space.md, color: colors.danger, fontWeight: '600' },
 });

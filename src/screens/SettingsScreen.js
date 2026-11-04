@@ -3,11 +3,14 @@ import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { useApp } from '../context/AppContext';
 import { CITIES } from '../lib/extras';
+import { openInfo } from '../lib/navigate';
 import { lookupCep, requestPreciseLocation } from '../lib/location';
 import { REPEAT_OPTIONS, WEEKEND_OPTIONS } from '../lib/options';
-import { colors, font, otherPerson, personName } from '../theme';
+import { colors, otherPerson, personName, radius, space, type } from '../theme';
 import { Screen, useLayout } from '../ui/layout';
 import { FadeIn, HeartLoader } from '../ui/motion';
+import NativePicker from '../ui/NativePicker';
+import NativeSwitchRow from '../ui/NativeSwitchRow';
 import { Avatar, Button, Chip, ChipRow, CoupleAvatars, SettingBlock } from '../ui/primitives';
 
 function formatCep(value) {
@@ -16,9 +19,13 @@ function formatCep(value) {
   return `${digits.slice(0, 5)}-${digits.slice(5)}`;
 }
 
-export default function SettingsScreen({ navigation }) {
+function GroupLabel({ children }) {
+  return <Text style={styles.groupLabel}>{children}</Text>;
+}
+
+export default function SettingsScreen() {
   const { who, coupleCode, synced, leaveCouple, chooseWho, city, setCity, prefs, patchPrefs, resyncNow, resetCoupleCode } = useApp();
-  const { compact, titleSize } = useLayout();
+  const { compact } = useLayout();
   const other = otherPerson(who);
   const [copied, setCopied] = useState(false);
   const [cep, setCep] = useState(prefs.cep || '');
@@ -96,7 +103,7 @@ export default function SettingsScreen({ navigation }) {
       <FadeIn>
         <View style={styles.head}>
           <CoupleAvatars size={48} />
-          <Text style={[styles.title, { fontSize: titleSize, lineHeight: titleSize + 6 }]}>Vocês dois</Text>
+          <Text style={styles.title}>Vocês dois</Text>
           <Text style={styles.sub}>
             Este celular é o do {personName(who)}. Manda o código para {other.name} entrar no mesmo cantinho.
           </Text>
@@ -105,40 +112,50 @@ export default function SettingsScreen({ navigation }) {
 
       <View style={styles.who}>
         <Avatar personId={who} size={36} />
-        <Text style={styles.whoText} numberOfLines={2}>{personName(who)} neste aparelho</Text>
+        <Text style={styles.whoText} numberOfLines={2}>
+          {personName(who)} neste aparelho
+        </Text>
       </View>
 
+      <GroupLabel>Código do casal</GroupLabel>
       <View style={styles.codeBox}>
-        <Text style={styles.codeLabel}>código do casal</Text>
-        <Text style={[styles.code, compact && styles.codeCompact]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+        <Text
+          style={[styles.code, compact && styles.codeCompact]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.7}
+          selectable
+        >
           {coupleCode}
         </Text>
-        <Text style={styles.codeHint}>Não expira · {synced ? 'sincronizado agora' : 'sem internet agora'}</Text>
+        <Text style={styles.codeHint}>{synced ? 'Sincronizado agora' : 'Sem internet agora'} · não expira</Text>
       </View>
-      <View style={{ height: 10 }} />
-      <Button label={copied ? 'Código copiado' : 'Copiar código'} icon={copied ? 'checkmark' : 'copy-outline'} variant="outline" onPress={copy} />
-      <Button
-        label={syncing ? 'juntando as agendas…' : 'Sincronizar agora'}
-        icon="sync-outline"
-        variant="outline"
-        loading={syncing}
-        onPress={resync}
-      />
-      <Button
-        label={resetting ? 'trocando o código…' : 'Gerar novo código'}
-        icon="refresh-outline"
-        variant="outline"
-        loading={resetting}
-        onPress={resetCode}
-      />
+      <View style={styles.actionStack}>
+        <Button label={copied ? 'Código copiado' : 'Copiar código'} icon={copied ? 'checkmark' : 'copy-outline'} variant="outline" onPress={copy} />
+        <Button
+          label={syncing ? 'juntando as agendas…' : 'Sincronizar agora'}
+          icon="sync-outline"
+          variant="outline"
+          loading={syncing}
+          onPress={resync}
+        />
+        <Button
+          label={resetting ? 'trocando o código…' : 'Gerar novo código'}
+          icon="refresh-outline"
+          variant="outline"
+          loading={resetting}
+          onPress={resetCode}
+        />
+      </View>
 
+      <GroupLabel>Lugar e clima</GroupLabel>
       <SettingBlock
         icon="partly-sunny-outline"
         title="Cidade do clima"
         text={
           prefs.lat != null
             ? `${city}${prefs.uf ? ` · ${prefs.uf}` : ''} · localização precisa`
-            : 'CEP, GPS ou uma cidade da lista. O clima, o ar e o sol usam isso.'
+            : 'CEP, GPS ou uma cidade da lista.'
         }
       >
         <TextInput
@@ -204,7 +221,7 @@ export default function SettingsScreen({ navigation }) {
         {locating ? (
           <View style={styles.locatingRow}>
             <HeartLoader size={12} />
-            <Text style={styles.locatingText}>olhando o mapa com carinho…</Text>
+            <Text style={styles.locatingText}>olhando o mapa…</Text>
           </View>
         ) : null}
         <ChipRow style={styles.chips}>
@@ -232,32 +249,23 @@ export default function SettingsScreen({ navigation }) {
         </ChipRow>
       </SettingBlock>
 
+      <GroupLabel>Padrões dos planos</GroupLabel>
       <SettingBlock icon="sunny-outline" title="O que conta como fim de semana" text="Sexta entra se vocês já começam o rolê nela.">
-        <ChipRow style={styles.chips}>
-          {WEEKEND_OPTIONS.map((item) => (
-            <Chip
-              key={item.id}
-              label={item.label}
-              active={prefs.weekendStart === item.id}
-              onPress={() => patchPrefs({ weekendStart: item.id })}
-              color={colors.rose}
-            />
-          ))}
-        </ChipRow>
+        <NativePicker
+          selectedValue={prefs.weekendStart || 'saturday'}
+          onValueChange={(value) => patchPrefs({ weekendStart: value })}
+          options={WEEKEND_OPTIONS.map((item) => ({ value: item.id, label: item.label }))}
+        />
       </SettingBlock>
 
-      <SettingBlock icon="refresh-outline" title="Padrão ao criar um plano" text="Repetição e pra quem. Cada plano ainda pode mudar.">
-        <ChipRow style={styles.chips}>
-          {REPEAT_OPTIONS.map((item) => (
-            <Chip
-              key={item.id}
-              label={item.label}
-              active={prefs.defaultRepeat === item.id}
-              onPress={() => patchPrefs({ defaultRepeat: item.id })}
-              color={colors.teal}
-            />
-          ))}
-        </ChipRow>
+      <SettingBlock icon="refresh-outline" title="Ao criar um plano" text="Repetição e pra quem. Cada plano ainda pode mudar.">
+        <NativePicker
+          label="Repetição padrão"
+          selectedValue={prefs.defaultRepeat || 'once'}
+          onValueChange={(value) => patchPrefs({ defaultRepeat: value })}
+          options={REPEAT_OPTIONS.map((item) => ({ value: item.id, label: item.label }))}
+        />
+        <Text style={styles.hourLabel}>Pra quem</Text>
         <ChipRow style={styles.chips}>
           <Chip label="Nós dois" active={prefs.defaultForWho === 'ambos'} onPress={() => patchPrefs({ defaultForWho: 'ambos' })} color={colors.gold} />
           <Chip label="Elias" active={prefs.defaultForWho === 'elias'} onPress={() => patchPrefs({ defaultForWho: 'elias' })} color={colors.lilac} />
@@ -266,95 +274,116 @@ export default function SettingsScreen({ navigation }) {
       </SettingBlock>
 
       <SettingBlock icon="notifications-outline" title="Lembrete padrão" text={`Aviso às ${prefs.notifyHour}. Vale para planos novos.`}>
-        <ChipRow style={styles.chips}>
-          <Chip label="2 dias antes" active={!!prefs.notifyTwoDaysBefore} onPress={() => patchPrefs({ notifyTwoDaysBefore: !prefs.notifyTwoDaysBefore })} />
-          <Chip label="1 dia antes" active={!!prefs.notifyDayBefore} onPress={() => patchPrefs({ notifyDayBefore: !prefs.notifyDayBefore })} />
-          <Chip label="No dia" active={!!prefs.notifyOnDay} onPress={() => patchPrefs({ notifyOnDay: !prefs.notifyOnDay })} color={colors.rose} />
-          <Chip label="No horário" active={!!prefs.notifyAtTime} onPress={() => patchPrefs({ notifyAtTime: !prefs.notifyAtTime })} />
-        </ChipRow>
-        <ChipRow style={styles.chips}>
-          {['08:00', '10:00', '12:00', '18:00', '20:00'].map((hour) => (
-            <Chip
-              key={hour}
-              label={hour}
-              active={prefs.notifyHour === hour}
-              onPress={() => patchPrefs({ notifyHour: hour })}
-            />
-          ))}
-        </ChipRow>
+        <View style={styles.switchBlock}>
+          <NativeSwitchRow
+            label="2 dias antes"
+            value={!!prefs.notifyTwoDaysBefore}
+            onValueChange={(v) => patchPrefs({ notifyTwoDaysBefore: v })}
+          />
+          <NativeSwitchRow
+            label="1 dia antes"
+            value={!!prefs.notifyDayBefore}
+            onValueChange={(v) => patchPrefs({ notifyDayBefore: v })}
+          />
+          <NativeSwitchRow
+            label="No dia"
+            value={!!prefs.notifyOnDay}
+            onValueChange={(v) => patchPrefs({ notifyOnDay: v })}
+          />
+          <NativeSwitchRow
+            label="No horário do plano"
+            value={!!prefs.notifyAtTime}
+            onValueChange={(v) => patchPrefs({ notifyAtTime: v })}
+            hint="Usa a hora marcada no evento"
+          />
+        </View>
+        <NativePicker
+          label="Horário do aviso"
+          selectedValue={prefs.notifyHour || '10:00'}
+          onValueChange={(value) => patchPrefs({ notifyHour: value })}
+          options={['08:00', '10:00', '12:00', '18:00', '20:00'].map((hour) => ({
+            value: hour,
+            label: hour,
+          }))}
+        />
       </SettingBlock>
 
+      <GroupLabel>Ajuda e conta</GroupLabel>
       <SettingBlock
         icon="heart-outline"
         title="Como funciona"
-        text="O código do casal não expira e não muda sozinho. O que um coloca, o outro vê em alguns segundos. Lembrete fica neste celular."
+        text="O código não expira. O que um coloca, o outro vê em alguns segundos. Lembrete fica neste celular."
       />
-      <View style={{ height: 10 }} />
-      <Button
-        label="Abrir o guia do app"
-        icon="information-circle-outline"
-        variant="outline"
-        onPress={() => navigation.navigate('Info')}
-      />
-
-      <View style={{ height: 18 }} />
-      <Button
-        label={`Passar este celular para ${other.name}`}
-        variant="outline"
-        onPress={() => {
-          chooseWho(who === 'elias' ? 'erica' : 'elias').catch(() => {});
-        }}
-      />
-      <Button label="Sair do espaço" variant="ghost" onPress={leave} />
+      <View style={styles.actionStack}>
+        <Button
+          label="Abrir o guia do app"
+          icon="information-circle-outline"
+          variant="outline"
+          onPress={() => openInfo()}
+        />
+        <Button
+          label={`Passar este celular para ${other.name}`}
+          variant="outline"
+          onPress={() => {
+            chooseWho(who === 'elias' ? 'erica' : 'elias').catch(() => {});
+          }}
+        />
+        <Button label="Sair do espaço" variant="ghost" onPress={leave} />
+      </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  head: { paddingTop: 8, paddingBottom: 8 },
-  title: { marginTop: 12, fontWeight: '700', color: colors.ink, fontFamily: font },
-  sub: { marginTop: 8, color: colors.muted, lineHeight: 22, fontFamily: font },
+  head: { paddingTop: space.sm, paddingBottom: space.sm },
+  title: { ...type.title, marginTop: space.md },
+  sub: { ...type.bodyMuted, marginTop: space.sm },
   who: {
-    marginTop: 16,
+    marginTop: space.lg,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
   },
-  whoText: { color: colors.ink, fontWeight: '700', fontFamily: font, flex: 1, minWidth: 0 },
+  whoText: { ...type.label, flex: 1, minWidth: 0 },
+  groupLabel: {
+    ...type.caption,
+    color: colors.muted,
+    marginTop: space.xxl,
+    marginBottom: space.sm,
+    textTransform: 'none',
+    letterSpacing: 0,
+  },
   codeBox: {
-    marginTop: 18,
     backgroundColor: colors.teal,
-    borderRadius: 24,
-    padding: 22,
+    borderRadius: radius.xl,
+    paddingVertical: space.xl,
+    paddingHorizontal: space.lg,
     alignItems: 'center',
   },
-  codeLabel: { color: '#D7E8E6', fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase', fontSize: 12, fontFamily: font },
-  code: { marginTop: 8, color: colors.white, fontSize: 34, fontWeight: '700', letterSpacing: 3, fontFamily: font, textAlign: 'center' },
-  codeCompact: { fontSize: 28, letterSpacing: 2 },
-  codeHint: { marginTop: 8, color: '#D7E8E6', fontFamily: font, textAlign: 'center' },
-  card: {
-    marginTop: 16,
-    backgroundColor: colors.card,
-    borderRadius: 16,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: colors.border,
+  code: { ...type.display, color: colors.white, letterSpacing: 3, textAlign: 'center' },
+  codeCompact: { fontSize: 30, lineHeight: 36, letterSpacing: 2 },
+  codeHint: { ...type.meta, marginTop: space.sm, color: colors.okSoft, textAlign: 'center' },
+  actionStack: { marginTop: space.md, gap: 0 },
+  chips: { marginTop: space.md },
+  switchBlock: {
+    marginTop: space.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
   },
-  cardTitle: { fontWeight: '700', color: colors.ink, marginBottom: 6, fontFamily: font },
-  cardText: { color: colors.muted, lineHeight: 20, fontFamily: font },
-  chips: { marginTop: 10 },
-  cepActions: { marginTop: 8 },
-  locatingRow: { marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  locatingText: { color: colors.muted, fontFamily: font, flex: 1, flexShrink: 1 },
+  hourLabel: { ...type.caption, marginTop: space.lg, marginBottom: space.xs },
+  cepActions: { marginTop: space.sm },
+  locatingRow: { marginTop: space.md, flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  locatingText: { ...type.meta, flex: 1, flexShrink: 1 },
   input: {
-    marginTop: 10,
+    marginTop: space.md,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.soft,
-    borderRadius: 14,
+    borderRadius: radius.sm,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    fontFamily: font,
+    fontFamily: type.body.fontFamily,
     color: colors.ink,
+    fontSize: 16,
   },
 });

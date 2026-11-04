@@ -2,7 +2,15 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Expo: Debug (attach)",
+      "name": "Nós Dois: Preview no Cursor (Simple Browser)",
+      "request": "launch",
+      "type": "chrome",
+      "url": "http://localhost:8081",
+      "webRoot": "${workspaceFolder}",
+      "preLaunchTask": "Nós Dois: Dev Windows (Emulador + Expo Go)"
+    },
+    {
+      "name": "Expo: Debug (attach ao Metro)",
       "type": "expo",
       "request": "attach",
       "projectRoot": "${workspaceFolder}",
@@ -29,13 +37,6 @@
       "cwd": "${workspaceFolder}",
       "type": "reactnative",
       "request": "attach",
-      "platform": "android"
-    },
-    {
-      "name": "Debug Android (React Native Tools)",
-      "cwd": "${workspaceFolder}",
-      "type": "reactnative",
-      "request": "launch",
       "platform": "android"
     }
   ]

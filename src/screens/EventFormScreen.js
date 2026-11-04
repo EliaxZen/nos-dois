@@ -1,14 +1,21 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Calendar } from 'react-native-calendars';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useApp } from '../context/AppContext';
 import { addDays, nextWeekday, todayISO } from '../lib/dates';
 import { REPEAT_OPTIONS, normalizeRepeat } from '../lib/options';
-import { colors, font, personName } from '../theme';
+import { colors, personName, radius, space, type } from '../theme';
 import '../ui/calendarLocale';
 import { Screen, useLayout } from '../ui/layout';
 import { FadeIn } from '../ui/motion';
+import NativePicker from '../ui/NativePicker';
+import NativeSwitchRow from '../ui/NativeSwitchRow';
 import { Button, Chip, ChipRow } from '../ui/primitives';
+
+const TITLE_MAX = 120;
+const NOTES_MAX = 500;
+const TIME_RE = /^([01]?\d|2[0-3]):([0-5]\d)$/;
 
 const TEMPLATES = [
   { label: 'Casa da Érica', title: 'Dormir na casa da Érica' },
@@ -40,39 +47,85 @@ function buildForm(prefs, existing) {
   return {
     ...base,
     ...existing,
+    title: String(existing.title || '').slice(0, TITLE_MAX),
+    notes: String(existing.notes || '').slice(0, NOTES_MAX),
     repeat: normalizeRepeat(existing),
   };
 }
 
-export default function EventFormScreen({ navigation, route }) {
-  const { events, upsertEvent, deleteEvent, who, saving, prefs } = useApp();
-  const { titleSize, width, pad, compact } = useLayout();
+function normalizeTimeInput(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+  const digits = raw.replace(/[^\d]/g, '').slice(0, 4);
+  if (digits.length <= 2) return digits;
+  return `${digits.slice(0, 2)}:${digits.slice(2)}`;
+}
+
+function validateForm(form) {
+  const errors = {};
+  const title = String(form.title || '').trim();
+  if (!title) {
+    errors.title = 'Escreve o que vai acontecer — um título curto basta.';
+  } else if (title.length > TITLE_MAX) {
+    errors.title = `O título passou de ${TITLE_MAX} caracteres. Encurta um pouco.`;
+  }
+
+  if (!form.date || !/^\d{4}-\d{2}-\d{2}$/.test(String(form.date))) {
+    errors.date = 'Escolhe um dia no calendário.';
+  }
+
+  const time = String(form.time || '').trim();
+  if (time && !TIME_RE.test(time)) {
+    errors.time = 'Hora no formato 20:00 (24h). Ou deixa em branco.';
+  }
+
+  if (form.notifyAtTime && !time) {
+    errors.time = 'Marcou “no horário”, mas ainda não tem hora. Preenche ou desliga o aviso.';
+  }
+
+  const notes = String(form.notes || '');
+  if (notes.length > NOTES_MAX) {
+    errors.notes = `A nota passou de ${NOTES_MAX} caracteres.`;
+  }
+
+  return errors;
+}
+
+function FieldError({ message }) {
+  if (!message) return null;
+  return (
+    <Text style={styles.fieldError} accessibilityLiveRegion="polite" accessibilityRole="alert">
+      {message}
+    </Text>
+  );
+}
+
+export default function EventFormScreen() {
+  const { events, upsertEvent, deleteEvent, who, saving, prefs, synced } = useApp();
+  const { width, pad, compact } = useLayout();
   const calWidth = Math.max(260, Math.min(width, 560) - pad * 2 - 32);
-  const eventId = route.params?.eventId;
-  const ideaTitle = route.params?.ideaTitle;
-  const ideaDate = route.params?.ideaDate;
+  const params = useLocalSearchParams();
+  const eventId = params.eventId ? String(params.eventId) : undefined;
+  const ideaTitle = params.ideaTitle ? String(params.ideaTitle) : undefined;
+  const ideaDate = params.ideaDate ? String(params.ideaDate) : undefined;
   const existing = events.find((item) => item.id === eventId);
+  const missingRemote = !!eventId && !existing;
+  const busyRef = useRef(false);
+
   const [form, setForm] = useState(() => {
     const next = buildForm(prefs, existing);
-    if (!existing && ideaTitle) next.title = ideaTitle;
-    if (!existing && ideaDate) next.date = ideaDate;
+    if (!existing && ideaTitle) next.title = String(ideaTitle).slice(0, TITLE_MAX);
+    if (!existing && ideaDate && /^\d{4}-\d{2}-\d{2}$/.test(String(ideaDate))) next.date = ideaDate;
     return next;
   });
+  const [errors, setErrors] = useState({});
+  const [formError, setFormError] = useState('');
 
-  useEffect(() => {
-    if (existing) setForm(buildForm(prefs, existing));
-  }, [eventId, existing?.updatedAt, prefs]);
-
-  useEffect(() => {
-    if (existing) return;
-    setForm((prev) => ({
-      ...prev,
-      title: prev.title || ideaTitle || prev.title,
-      date: ideaDate || prev.date,
-    }));
-  }, [ideaTitle, ideaDate, existing]);
-
-  const set = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
+  const set = (key, value) => {
+    setForm((prev) => ({ ...prev, [key]: value }));
+    if (errors[key]) setErrors((prev) => ({ ...prev, [key]: undefined }));
+    if (formError) setFormError('');
+  };
 
   const notifyLabel = useMemo(() => {
     const bits = [];
@@ -84,59 +137,103 @@ export default function EventFormScreen({ navigation, route }) {
   }, [form.notifyOnDay, form.notifyDayBefore, form.notifyTwoDaysBefore, form.notifyAtTime, form.time]);
 
   const save = async () => {
-    if (!String(form.title || '').trim()) {
-      Alert.alert('Falta o título', 'Escreve o que vai acontecer.');
+    if (busyRef.current || saving) return;
+    const nextErrors = validateForm(form);
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length) {
+      setFormError('Confere os campos em destaque e tenta de novo.');
       return;
     }
+
+    busyRef.current = true;
+    setFormError('');
     try {
       const repeat = form.repeat || 'once';
       await upsertEvent({
         ...form,
-        title: String(form.title).trim(),
-        notes: String(form.notes || '').trim(),
+        title: String(form.title).trim().slice(0, TITLE_MAX),
+        notes: String(form.notes || '').trim().slice(0, NOTES_MAX),
+        time: String(form.time || '').trim(),
         createdBy: existing?.createdBy || who,
         createdAt: existing?.createdAt,
         id: existing?.id,
         repeat,
         repeatWeekly: repeat === 'weekly',
       });
-      navigation.goBack();
+      if (!synced) {
+        Alert.alert(
+          'Guardado neste celular',
+          'Sem internet agora — quando voltar, o outro celular vê o plano também.'
+        );
+      }
+      router.back();
     } catch (error) {
-      Alert.alert('Não salvou', (error && error.message) || 'Tenta de novo. A agenda local continua.');
+      setFormError((error && error.message) || 'Não salvou. Tenta de novo em alguns segundos.');
+    } finally {
+      busyRef.current = false;
     }
   };
 
   const remove = () => {
-    Alert.alert('Apagar este plano?', 'Os dois deixam de ver ele na agenda.', [
+    if (!existing || !existing.id || busyRef.current) return;
+    Alert.alert('Apagar este plano?', 'Os dois deixam de ver ele na agenda. Dá para criar de novo depois.', [
       { text: 'Cancelar', style: 'cancel' },
       {
-        text: 'Apagar',
+        text: 'Apagar plano',
         style: 'destructive',
         onPress: async () => {
+          if (busyRef.current) return;
+          busyRef.current = true;
           try {
-            if (!existing || !existing.id) return;
             await deleteEvent(existing.id);
-            navigation.goBack();
+            router.back();
           } catch (error) {
-            Alert.alert('Não apagou', (error && error.message) || 'Tenta de novo.');
+            setFormError((error && error.message) || 'Não apagou. Tenta de novo.');
+          } finally {
+            busyRef.current = false;
           }
         },
       },
     ]);
   };
 
+  if (missingRemote) {
+    return (
+      <Screen scroll>
+        <FadeIn>
+          <Text style={styles.title}>Plano não encontrado</Text>
+          <Text style={styles.lead}>
+            Esse plano pode ter sido apagado no outro celular, ou a agenda ainda não sincronizou.
+          </Text>
+          <Button label="Voltar à agenda" icon="arrow-back" onPress={() => router.back()} />
+          <Button
+            label="Combinar um plano novo"
+            variant="outline"
+            onPress={() => router.replace('/event-form')}
+          />
+        </FadeIn>
+      </Screen>
+    );
+  }
+
   return (
     <Screen scroll>
       <FadeIn>
-        <Text style={styles.kicker}>{existing ? 'ajustando o combinado' : 'um plano para os dois'}</Text>
-        <Text style={[styles.title, { fontSize: titleSize, lineHeight: titleSize + 6 }]}>{existing ? 'Editar plano' : 'Combinar um plano'}</Text>
+        <Text style={styles.title}>{existing ? 'Editar plano' : 'Combinar um plano'}</Text>
         <Text style={styles.lead}>
-          {existing ? 'Muda e os dois veem na hora.' : 'Um atalho rápido, ou escreve do jeito de vocês.'}
+          {existing
+            ? 'O que muda aqui aparece nos dois celulares quando a sincronização rodar.'
+            : 'Escolhe um atalho ou escreve do jeito de vocês.'}
         </Text>
+        {!synced ? (
+          <Text style={styles.offlineBanner} accessibilityLiveRegion="polite">
+            Sem sincronizar agora — o plano fica neste celular até a internet voltar.
+          </Text>
+        ) : null}
       </FadeIn>
 
-      <View style={styles.block}>
-        <Text style={[styles.label, styles.labelFirst]}>Atalhos</Text>
+      <View style={[styles.block, errors.title ? styles.blockWarn : null]}>
+        <Text style={[styles.label, styles.labelFirst]}>O que</Text>
         <ChipRow>
           {TEMPLATES.map((item) => (
             <Chip
@@ -148,18 +245,22 @@ export default function EventFormScreen({ navigation, route }) {
             />
           ))}
         </ChipRow>
-
-        <Text style={styles.label}>O que vai acontecer</Text>
         <TextInput
           value={form.title}
-          onChangeText={(value) => set('title', value)}
-          placeholder="Ex.: domingo na casa dela, pizza e filme"
+          onChangeText={(value) => set('title', value.slice(0, TITLE_MAX))}
+          placeholder="Ex.: domingo juntos, pizza e filme"
           placeholderTextColor={colors.muted}
-          style={styles.input}
+          style={[styles.input, { marginTop: space.md }, errors.title ? styles.inputError : null]}
+          maxLength={TITLE_MAX}
+          accessibilityLabel="Título do plano"
         />
+        <Text style={styles.counter}>
+          {String(form.title || '').length}/{TITLE_MAX}
+        </Text>
+        <FieldError message={errors.title} />
       </View>
 
-      <View style={styles.block}>
+      <View style={[styles.block, errors.date || errors.time ? styles.blockWarn : null]}>
         <Text style={[styles.label, styles.labelFirst]}>Quando</Text>
         <ChipRow>
           {[
@@ -172,6 +273,7 @@ export default function EventFormScreen({ navigation, route }) {
             <Chip key={label} label={label} active={form.date === value} onPress={() => set('date', value)} />
           ))}
         </ChipRow>
+        <FieldError message={errors.date} />
         <View style={styles.calendarWrap}>
           <Calendar
             current={form.date}
@@ -189,7 +291,7 @@ export default function EventFormScreen({ navigation, route }) {
               monthTextColor: colors.ink,
               textSectionTitleColor: colors.muted,
               dayTextColor: colors.ink,
-              textDisabledColor: '#C9BBB3',
+              textDisabledColor: colors.border,
               textDayFontSize: compact ? 14 : 16,
               textDayHeaderFontSize: compact ? 11 : 13,
               textMonthFontSize: compact ? 14 : 16,
@@ -201,140 +303,180 @@ export default function EventFormScreen({ navigation, route }) {
         <Text style={styles.label}>Hora (opcional)</Text>
         <TextInput
           value={form.time}
-          onChangeText={(value) => set('time', value)}
+          onChangeText={(value) => set('time', normalizeTimeInput(value))}
           placeholder="20:00"
           placeholderTextColor={colors.muted}
-          style={styles.input}
+          keyboardType="numbers-and-punctuation"
+          style={[styles.input, errors.time ? styles.inputError : null]}
+          maxLength={5}
+          accessibilityLabel="Hora do plano"
+          accessibilityHint="Formato 24 horas, por exemplo 20 dois pontos 00"
         />
+        <FieldError message={errors.time} />
       </View>
 
       <View style={styles.block}>
-        <Text style={[styles.label, styles.labelFirst]}>Repetir</Text>
-        <ChipRow>
-          {REPEAT_OPTIONS.map((item) => (
-            <Chip
-              key={item.id}
-              label={item.label}
-              active={form.repeat === item.id}
-              onPress={() => set('repeat', item.id)}
-              color={colors.teal}
-            />
-          ))}
-        </ChipRow>
-        <Text style={styles.help}>
-          {form.repeat === 'altWeekends'
-            ? 'Bom para revezar casa: um fim de semana na Érica, o outro no Elias.'
-            : form.repeat === 'weekends'
-              ? 'Aparece no sábado e no domingo, toda semana.'
-              : form.repeat === 'once'
-                ? 'Só nesta data.'
-                : 'Continua aparecendo nas próximas datas.'}
-        </Text>
+        <Text style={[styles.label, styles.labelFirst]}>Detalhes</Text>
+        <NativePicker
+          label="Repetir"
+          selectedValue={form.repeat || 'once'}
+          onValueChange={(value) => set('repeat', value)}
+          options={REPEAT_OPTIONS.map((item) => ({ value: item.id, label: item.label }))}
+          hint={
+            form.repeat === 'altWeekends'
+              ? 'Bom para revezar casa: um fim de semana na Érica, o outro no Elias.'
+              : form.repeat === 'weekends'
+                ? 'Aparece no sábado e no domingo, toda semana.'
+                : form.repeat === 'once'
+                  ? 'Só nesta data.'
+                  : 'Continua aparecendo nas próximas datas.'
+          }
+        />
 
-        <Text style={styles.label}>Pra quem</Text>
+        <Text style={styles.fieldHint}>Pra quem</Text>
         <ChipRow>
           <Chip label="Nós dois" active={form.forWho === 'ambos'} onPress={() => set('forWho', 'ambos')} color={colors.gold} />
           <Chip label="Elias" active={form.forWho === 'elias'} onPress={() => set('forWho', 'elias')} color={colors.lilac} />
           <Chip label="Érica" active={form.forWho === 'erica'} onPress={() => set('forWho', 'erica')} color={colors.rose} />
         </ChipRow>
 
-        <Text style={styles.label}>Lembrete</Text>
-        <ChipRow>
-          <Chip
+        <Text style={styles.fieldHint}>Lembrete</Text>
+        <View style={styles.switchBlock}>
+          <NativeSwitchRow
             label="2 dias antes"
-            active={!!form.notifyTwoDaysBefore}
-            onPress={() => set('notifyTwoDaysBefore', !form.notifyTwoDaysBefore)}
+            value={!!form.notifyTwoDaysBefore}
+            onValueChange={(v) => set('notifyTwoDaysBefore', v)}
           />
-          <Chip
+          <NativeSwitchRow
             label="1 dia antes"
-            active={!!form.notifyDayBefore}
-            onPress={() => set('notifyDayBefore', !form.notifyDayBefore)}
+            value={!!form.notifyDayBefore}
+            onValueChange={(v) => set('notifyDayBefore', v)}
           />
-          <Chip
+          <NativeSwitchRow
             label="No dia"
-            active={!!form.notifyOnDay}
-            onPress={() => set('notifyOnDay', !form.notifyOnDay)}
-            color={colors.rose}
+            value={!!form.notifyOnDay}
+            onValueChange={(v) => set('notifyOnDay', v)}
           />
-          <Chip
+          <NativeSwitchRow
             label="No horário"
-            active={!!form.notifyAtTime}
-            onPress={() => set('notifyAtTime', !form.notifyAtTime)}
+            value={!!form.notifyAtTime}
+            onValueChange={(v) => set('notifyAtTime', v)}
+            hint="Precisa da hora marcada acima"
           />
-        </ChipRow>
+        </View>
         <Text style={styles.help}>{notifyLabel}.</Text>
-        <Text style={styles.help}>Horário do aviso, exceto no horário do plano:</Text>
-        <TextInput
-          value={form.notifyHour}
-          onChangeText={(value) => set('notifyHour', value)}
-          placeholder="10:00"
-          placeholderTextColor={colors.muted}
-          style={styles.input}
+        <NativePicker
+          label="Horário do aviso"
+          selectedValue={form.notifyHour || '10:00'}
+          onValueChange={(value) => set('notifyHour', value)}
+          options={['08:00', '10:00', '12:00', '18:00', '20:00'].map((hour) => ({
+            value: hour,
+            label: hour,
+          }))}
         />
 
-        <Text style={styles.label}>Nota</Text>
+        <Text style={styles.fieldHint}>Nota</Text>
         <TextInput
           value={form.notes}
-          onChangeText={(value) => set('notes', value)}
-          placeholder="Levar pijama, pedir pizza..."
+          onChangeText={(value) => set('notes', value.slice(0, NOTES_MAX))}
+          placeholder="Levar pijama, pedir pizza…"
           placeholderTextColor={colors.muted}
-          style={[styles.input, styles.area]}
+          style={[styles.input, styles.area, errors.notes ? styles.inputError : null]}
           multiline
+          maxLength={NOTES_MAX}
+          accessibilityLabel="Nota do plano"
         />
+        <Text style={styles.counter}>
+          {String(form.notes || '').length}/{NOTES_MAX}
+        </Text>
+        <FieldError message={errors.notes} />
       </View>
 
-      <View style={{ height: 10 }} />
-      <Button label={saving ? 'guardando o plano…' : 'Salvar na agenda'} icon="heart" loading={saving} onPress={save} />
+      {formError ? (
+        <Text style={styles.formError} accessibilityLiveRegion="polite" accessibilityRole="alert">
+          {formError}
+        </Text>
+      ) : null}
+
+      <View style={{ height: space.md }} />
+      <Button
+        label={saving ? 'guardando…' : 'Salvar na agenda'}
+        icon="heart"
+        loading={saving}
+        onPress={save}
+      />
       {existing ? (
         <Button label="Apagar plano" variant="ghost" onPress={remove} />
       ) : (
-        <Text style={styles.help}>Quem está combinando: {personName(who)}</Text>
+        <Text style={styles.whoHint}>Combinando como {personName(who)}</Text>
       )}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  kicker: {
-    marginTop: 8,
+  title: { ...type.title, marginTop: space.sm },
+  lead: { ...type.bodyMuted, marginTop: space.sm, marginBottom: space.sm },
+  offlineBanner: {
+    ...type.meta,
+    marginTop: space.sm,
+    marginBottom: space.sm,
     color: colors.roseDark,
-    fontWeight: '700',
-    fontFamily: font,
-    fontSize: 12,
-    letterSpacing: 0.4,
-    textTransform: 'lowercase',
+    fontWeight: '600',
+    backgroundColor: colors.blush,
+    borderRadius: radius.sm,
+    paddingVertical: space.sm,
+    paddingHorizontal: space.md,
+    overflow: 'hidden',
   },
-  title: { fontWeight: '700', color: colors.ink, marginTop: 4, fontFamily: font },
-  lead: { color: colors.muted, marginBottom: 8, fontFamily: font, lineHeight: 22 },
   block: {
     backgroundColor: colors.card,
-    borderRadius: 22,
+    borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: 16,
-    marginTop: 12,
+    padding: space.lg,
+    marginTop: space.md,
     overflow: 'hidden',
     width: '100%',
     maxWidth: '100%',
   },
-  label: { marginTop: 12, marginBottom: 8, fontWeight: '700', color: colors.ink, fontFamily: font },
+  blockWarn: { borderColor: colors.rose },
+  label: { ...type.section, marginTop: space.lg, marginBottom: space.sm },
   labelFirst: { marginTop: 0 },
+  fieldHint: { ...type.caption, color: colors.muted, marginTop: space.lg, marginBottom: space.sm },
   input: {
     backgroundColor: colors.soft,
-    borderRadius: 14,
+    borderRadius: radius.sm,
     borderWidth: 1,
     borderColor: colors.border,
     paddingHorizontal: 14,
     minHeight: 50,
     color: colors.ink,
     fontSize: 16,
-    fontFamily: font,
+    lineHeight: 22,
+    fontFamily: type.body.fontFamily,
   },
+  inputError: { borderColor: colors.danger },
   area: { minHeight: 90, textAlignVertical: 'top', paddingTop: 12 },
-  help: { marginTop: 8, color: colors.muted, fontFamily: font, flexShrink: 1 },
+  help: { ...type.meta, marginTop: space.sm, flexShrink: 1 },
+  whoHint: { ...type.meta, textAlign: 'center', marginTop: space.sm },
+  counter: { ...type.caption, color: colors.muted, marginTop: 4, textAlign: 'right' },
+  fieldError: { ...type.meta, color: colors.danger, fontWeight: '600', marginTop: space.sm },
+  formError: {
+    ...type.meta,
+    color: colors.danger,
+    fontWeight: '600',
+    marginTop: space.md,
+    textAlign: 'center',
+  },
+  switchBlock: {
+    marginTop: space.xs,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
   calendarWrap: {
-    marginTop: 10,
-    borderRadius: 18,
+    marginTop: space.md,
+    borderRadius: radius.md,
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: colors.border,

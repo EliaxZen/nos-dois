@@ -1,7 +1,22 @@
-import React from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import {
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { HeaderHeightContext } from '@react-navigation/elements';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors } from '../theme';
+import { colors, radius, shadow, space } from '../theme';
+
+/** 0 em telas sem header — useHeaderHeight() explode fora do stack com header. */
+function useSafeHeaderHeight() {
+  const height = React.useContext(HeaderHeightContext);
+  return typeof height === 'number' ? height : 0;
+}
 
 function SoftBackdrop() {
   return (
@@ -16,54 +31,110 @@ function SoftBackdrop() {
 export function useLayout() {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const isWeb = Platform.OS === 'web';
   const tiny = width < 360;
   const compact = width < 400;
   const short = height < 720;
   const wide = width >= 768;
-  const bottomSafe = Math.max(insets.bottom, 8);
+  /** Desktop web: coluna de telefone centrada — não estica em dashboard. */
+  const webPhone = isWeb && width >= 720;
+  const bottomSafe = Math.max(insets.bottom, isWeb ? 16 : 8);
   return {
     width,
     height,
     tiny,
-    compact,
+    compact: webPhone ? false : compact,
     short,
     wide,
+    isWeb,
+    webPhone,
     insets,
-    pad: tiny ? 12 : compact ? 14 : wide ? 24 : 20,
-    maxWidth: wide ? 640 : 560,
-    titleSize: tiny ? 24 : compact ? 28 : 32,
-    gap: tiny ? 6 : compact ? 8 : 12,
+    pad: webPhone ? 20 : tiny ? 12 : compact ? 14 : wide ? 24 : 20,
+    maxWidth: webPhone ? 430 : wide ? 560 : 560,
+    titleSize: tiny ? 26 : compact && !webPhone ? 28 : 32,
+    gap: tiny ? 6 : compact && !webPhone ? 8 : 12,
     bottomSafe,
     scrollPad: bottomSafe + 36,
     fabClear: bottomSafe + 118,
   };
 }
 
+function useKeyboardPad() {
+  const [pad, setPad] = useState(0);
+  useEffect(() => {
+    if (Platform.OS === 'web') return undefined;
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const onShow = (event) => {
+      const h = event && event.endCoordinates ? event.endCoordinates.height : 0;
+      // Folga extra pra o campo ficar acima da barra de sugestões do teclado
+      setPad(Math.max(0, h * 0.08) + space.xl);
+    };
+    const onHide = () => setPad(0);
+    const showSub = Keyboard.addListener(showEvent, onShow);
+    const hideSub = Keyboard.addListener(hideEvent, onHide);
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+  return pad;
+}
+
 export function Screen({ children, scroll = false, style }) {
   const layout = useLayout();
   const frameW = Math.min(layout.width, layout.maxWidth);
+  const shell = layout.webPhone;
+  const headerHeight = useSafeHeaderHeight();
+  const keyboardPad = useKeyboardPad();
+
   const frame = (
     <View
       style={[
         styles.frame,
         { width: frameW, maxWidth: frameW, paddingHorizontal: layout.pad },
+        shell && styles.phoneShell,
         !scroll && { flex: 1 },
         style,
       ]}
+      accessibilityRole={layout.isWeb ? 'main' : undefined}
     >
       {children}
     </View>
   );
 
+  const topPad = layout.isWeb ? 0 : layout.insets.top;
+  /** Expo edge-to-edge no Android: sem behavior o teclado cobre os inputs. */
+  const avoidProps =
+    layout.isWeb
+      ? {}
+      : {
+          behavior: 'padding',
+          keyboardVerticalOffset: headerHeight || (Platform.OS === 'ios' ? topPad : 0),
+        };
+
   if (scroll) {
     return (
-      <KeyboardAvoidingView style={styles.outer} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView
+        style={[styles.outer, shell && styles.outerWeb, { paddingTop: topPad }]}
+        {...avoidProps}
+      >
         <SoftBackdrop />
         <ScrollView
           keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
+          keyboardDismissMode="on-drag"
+          automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
+          showsVerticalScrollIndicator={layout.isWeb}
+          contentInsetAdjustmentBehavior="automatic"
           style={{ width: '100%' }}
-          contentContainerStyle={[styles.scroll, { paddingBottom: layout.scrollPad, width: frameW }]}
+          contentContainerStyle={[
+            styles.scroll,
+            {
+              paddingBottom: layout.scrollPad + keyboardPad,
+              width: '100%',
+              paddingVertical: shell ? space.lg : 0,
+            },
+          ]}
         >
           {frame}
         </ScrollView>
@@ -72,10 +143,13 @@ export function Screen({ children, scroll = false, style }) {
   }
 
   return (
-    <View style={styles.outer}>
+    <KeyboardAvoidingView
+      style={[styles.outer, shell && styles.outerWeb, { paddingTop: topPad, flex: 1 }]}
+      {...avoidProps}
+    >
       <SoftBackdrop />
       {frame}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -84,6 +158,15 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.bg,
     alignItems: 'center',
+  },
+  outerWeb: {
+    ...(Platform.OS === 'web'
+      ? {
+          minHeight: '100vh',
+          justifyContent: 'flex-start',
+          paddingVertical: space.lg,
+        }
+      : null),
   },
   scroll: {
     flexGrow: 1,
@@ -95,6 +178,16 @@ const styles = StyleSheet.create({
     maxWidth: '100%',
     alignSelf: 'stretch',
     overflow: 'hidden',
+  },
+  phoneShell: {
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: 'rgba(255,252,250,0.72)',
+    ...(shadow.card || {}),
+    overflow: 'hidden',
+    paddingTop: space.sm,
+    paddingBottom: space.sm,
   },
   backdrop: {
     ...StyleSheet.absoluteFillObject,

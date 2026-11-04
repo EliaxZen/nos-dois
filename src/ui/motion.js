@@ -1,49 +1,75 @@
-import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, Platform, Pressable, View } from 'react-native';
+import React, { useEffect } from 'react';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../theme';
+import Animated, {
+  Easing,
+  FadeInDown,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withRepeat,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
+import { colors, motion } from '../theme';
+import { webPressStyle } from './webChrome';
 
-const native = Platform.OS !== 'web';
+const EASE_OUT = Easing.bezier(...motion.easeOut);
 
-export function PressableScale({ children, onPress, style, disabled, scaleTo = 0.97, center = false }) {
-  const scale = useRef(new Animated.Value(1)).current;
+/**
+ * Press com scale. O `style` (tamanho, fundo, borda) fica no Pressable.
+ * O Animated.View só aplica transform — sem roubar layout dos filhos.
+ */
+export function PressableScale({
+  children,
+  onPress,
+  style,
+  disabled,
+  scaleTo = motion.pressScale,
+  center = false,
+  accessibilityRole = 'button',
+  ...rest
+}) {
+  const reduce = useReducedMotion();
+  const scale = useSharedValue(1);
 
-  const to = (value) => {
-    try {
-      Animated.spring(scale, {
-        toValue: value,
-        useNativeDriver: native,
-        speed: 22,
-        bounciness: 10,
-      }).start();
-    } catch (error) {
-      // sem animação nativa o botão ainda clica
-    }
-  };
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.get() }],
+  }));
 
   return (
     <Pressable
+      {...rest}
+      accessibilityRole={accessibilityRole}
+      disabled={disabled}
+      {...(Platform.OS === 'web' ? { dataSet: { focusable: 'true', ...(rest.dataSet || {}) } } : null)}
+      style={(state) => [
+        !center ? { alignSelf: 'stretch' } : null,
+        center ? styles.pressCenter : null,
+        typeof style === 'function' ? style(state) : style,
+        webPressStyle(state, disabled),
+      ]}
       onPress={() => {
         if (!onPress) return;
         try {
           onPress();
-        } catch (error) {
+        } catch (_error) {
           // clique não pode derrubar a tela
         }
       }}
       onPressIn={() => {
-        if (!disabled) to(scaleTo);
+        if (disabled || reduce) return;
+        scale.set(withTiming(scaleTo, { duration: motion.pressMs, easing: EASE_OUT }));
       }}
-      onPressOut={() => to(1)}
-      disabled={disabled}
-      style={style}
+      onPressOut={() => {
+        if (reduce) {
+          scale.set(1);
+          return;
+        }
+        scale.set(withTiming(1, { duration: motion.pressMs, easing: EASE_OUT }));
+      }}
     >
-      <Animated.View
-        style={{
-          transform: [{ scale }],
-          ...(center ? { alignItems: 'center', justifyContent: 'center' } : { alignSelf: 'stretch' }),
-        }}
-      >
+      <Animated.View style={[animatedStyle, center ? styles.scaleCenter : styles.scaleStretch]}>
         {children}
       </Animated.View>
     </Pressable>
@@ -51,151 +77,61 @@ export function PressableScale({ children, onPress, style, disabled, scaleTo = 0
 }
 
 export function FadeIn({ children, delay = 0, style, replayKey }) {
-  const opacity = useRef(new Animated.Value(0)).current;
-  const y = useRef(new Animated.Value(10)).current;
-
-  useEffect(() => {
-    let finished = false;
-    try {
-      opacity.setValue(0);
-      y.setValue(10);
-      Animated.parallel([
-        Animated.timing(opacity, { toValue: 1, duration: 420, delay, useNativeDriver: native }),
-        Animated.timing(y, { toValue: 0, duration: 420, delay, useNativeDriver: native }),
-      ]).start(() => {
-        finished = true;
-      });
-    } catch (error) {
-      opacity.setValue(1);
-      y.setValue(0);
-      finished = true;
-    }
-    const timer = setTimeout(() => {
-      if (!finished) {
-        opacity.setValue(1);
-        y.setValue(0);
-      }
-    }, 800 + delay);
-    return () => {
-      if (timer) clearTimeout(timer);
-    };
-  }, [delay, opacity, replayKey, y]);
-
-  return <Animated.View style={[style, { opacity, transform: [{ translateY: y }] }]}>{children}</Animated.View>;
-}
-
-export function PulseDot({ color, size = 8 }) {
-  const pulse = useRef(new Animated.Value(1)).current;
-
-  useEffect(() => {
-    let loop;
-    try {
-      loop = Animated.loop(
-        Animated.sequence([
-          Animated.timing(pulse, { toValue: 0.35, duration: 1100, useNativeDriver: native }),
-          Animated.timing(pulse, { toValue: 1, duration: 1100, useNativeDriver: native }),
-        ])
-      );
-      loop.start();
-    } catch (error) {
-      pulse.setValue(1);
-    }
-    return () => {
-      if (loop) loop.stop();
-    };
-  }, [pulse]);
-
+  const reduce = useReducedMotion();
+  if (reduce) {
+    return <View style={style}>{children}</View>;
+  }
   return (
     <Animated.View
-      style={{
-        width: size,
-        height: size,
-        borderRadius: size / 2,
-        backgroundColor: color,
-        opacity: pulse,
-      }}
-    />
-  );
-}
-
-function BouncyHeart({ delay, size, color }) {
-  const y = useRef(new Animated.Value(0)).current;
-  const opacity = useRef(new Animated.Value(0.7)).current;
-
-  useEffect(() => {
-    let loop;
-    try {
-      loop = Animated.loop(
-        Animated.sequence([
-          Animated.delay(delay),
-          Animated.parallel([
-            Animated.timing(y, {
-              toValue: -7,
-              duration: 420,
-              easing: Easing.out(Easing.quad),
-              useNativeDriver: native,
-            }),
-            Animated.timing(opacity, { toValue: 1, duration: 420, useNativeDriver: native }),
-          ]),
-          Animated.parallel([
-            Animated.timing(y, {
-              toValue: 0,
-              duration: 420,
-              easing: Easing.in(Easing.quad),
-              useNativeDriver: native,
-            }),
-            Animated.timing(opacity, { toValue: 0.7, duration: 420, useNativeDriver: native }),
-          ]),
-        ])
-      );
-      loop.start();
-    } catch (error) {
-      y.setValue(0);
-      opacity.setValue(1);
-    }
-    return () => {
-      if (loop) loop.stop();
-    };
-  }, [delay, opacity, y]);
-
-  return (
-    <Animated.View style={{ transform: [{ translateY: y }], opacity }}>
-      <Ionicons name="heart" size={size} color={color} />
+      key={replayKey == null ? undefined : String(replayKey)}
+      entering={FadeInDown.duration(motion.enterMs).delay(delay).easing(EASE_OUT)}
+      style={style}
+    >
+      {children}
     </Animated.View>
   );
 }
 
-export function HeartLoader({ size = 14, color, mono = false }) {
-  const palette = mono && color ? [color, color, color] : [colors.lilac, colors.rose, colors.gold];
+export function ListEnter({ children, index = 0, style }) {
+  const reduce = useReducedMotion();
+  if (reduce) {
+    return <View style={style}>{children}</View>;
+  }
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Math.max(4, Math.round(size * 0.35)) }}>
-      {palette.map((tone, index) => (
-        <BouncyHeart key={`${tone}-${index}`} delay={index * 120} size={size} color={tone} />
-      ))}
-    </View>
+    <Animated.View
+      entering={FadeInDown.duration(motion.enterMs)
+        .delay(Math.min(index * 40, 200))
+        .easing(EASE_OUT)}
+      style={style}
+    >
+      {children}
+    </Animated.View>
   );
 }
 
-export function Shimmer({ height = 16, width = '100%', radius = 14, style }) {
-  const opacity = useRef(new Animated.Value(0.35)).current;
+export function Shimmer({ height = 64, width = '100%', radius = 16, style }) {
+  const reduce = useReducedMotion();
+  const opacity = useSharedValue(0.45);
 
   useEffect(() => {
-    let loop;
-    try {
-      loop = Animated.loop(
-        Animated.sequence([
-          Animated.timing(opacity, { toValue: 0.9, duration: 700, easing: Easing.inOut(Easing.sin), useNativeDriver: native }),
-          Animated.timing(opacity, { toValue: 0.35, duration: 700, easing: Easing.inOut(Easing.sin), useNativeDriver: native }),
-        ])
-      );
-      loop.start();
-    } catch (error) {
-      opacity.setValue(0.5);
+    if (reduce) {
+      opacity.set(0.55);
+      return undefined;
     }
-    return () => {
-      if (loop) loop.stop();
-    };
-  }, [opacity]);
+    opacity.set(
+      withRepeat(
+        withSequence(
+          withTiming(0.85, { duration: 700, easing: EASE_OUT }),
+          withTiming(0.4, { duration: 700, easing: EASE_OUT })
+        ),
+        -1,
+        false
+      )
+    );
+    return undefined;
+  }, [opacity, reduce]);
+
+  const anim = useAnimatedStyle(() => ({ opacity: opacity.get() }));
 
   return (
     <Animated.View
@@ -204,9 +140,9 @@ export function Shimmer({ height = 16, width = '100%', radius = 14, style }) {
           height,
           width,
           borderRadius: radius,
-          backgroundColor: colors.blush,
-          opacity,
+          backgroundColor: colors.mist,
         },
+        anim,
         style,
       ]}
     />
@@ -216,47 +152,200 @@ export function Shimmer({ height = 16, width = '100%', radius = 14, style }) {
 export function ExtrasSkeleton() {
   return (
     <View style={{ gap: 8, marginBottom: 12 }}>
-      <Shimmer height={54} radius={18} />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-        <Shimmer height={26} width={118} radius={999} />
-        <Shimmer height={26} width={96} radius={999} style={{ backgroundColor: colors.lilacSoft }} />
-        <Shimmer height={26} width={84} radius={999} style={{ backgroundColor: colors.peach }} />
-      </View>
-      <Shimmer height={92} radius={22} style={{ backgroundColor: colors.lilacSoft }} />
+      <Shimmer height={20} width="72%" radius={8} />
+      <Shimmer height={72} radius={22} style={{ backgroundColor: colors.blush }} />
     </View>
   );
 }
 
 export function FloatBreath({ children, style, distance = 5, duration = 2400 }) {
-  const y = useRef(new Animated.Value(0)).current;
+  const reduce = useReducedMotion();
+  const y = useSharedValue(0);
 
   useEffect(() => {
-    let loop;
-    try {
-      loop = Animated.loop(
-        Animated.sequence([
-          Animated.timing(y, {
-            toValue: -distance,
-            duration,
-            easing: Easing.inOut(Easing.sin),
-            useNativeDriver: native,
-          }),
-          Animated.timing(y, {
-            toValue: 0,
-            duration,
-            easing: Easing.inOut(Easing.sin),
-            useNativeDriver: native,
-          }),
-        ])
-      );
-      loop.start();
-    } catch (error) {
-      y.setValue(0);
+    if (reduce) {
+      y.set(0);
+      return undefined;
     }
-    return () => {
-      if (loop) loop.stop();
-    };
-  }, [distance, duration, y]);
+    y.set(
+      withRepeat(
+        withSequence(
+          withTiming(-distance, { duration: duration / 2, easing: EASE_OUT }),
+          withTiming(0, { duration: duration / 2, easing: EASE_OUT })
+        ),
+        -1,
+        false
+      )
+    );
+    return undefined;
+  }, [distance, duration, reduce, y]);
 
-  return <Animated.View style={[style, { transform: [{ translateY: y }] }]}>{children}</Animated.View>;
+  const anim = useAnimatedStyle(() => ({
+    transform: [{ translateY: y.get() }],
+  }));
+
+  if (reduce) return <View style={style}>{children}</View>;
+  return <Animated.View style={[style, anim]}>{children}</Animated.View>;
 }
+
+export function PulseDot({ color = colors.teal, size = 8 }) {
+  const reduce = useReducedMotion();
+  const scale = useSharedValue(1);
+
+  useEffect(() => {
+    if (reduce) {
+      scale.set(1);
+      return undefined;
+    }
+    scale.set(
+      withRepeat(
+        withSequence(
+          withTiming(1.35, { duration: 700, easing: EASE_OUT }),
+          withTiming(1, { duration: 700, easing: EASE_OUT })
+        ),
+        -1,
+        false
+      )
+    );
+    return undefined;
+  }, [reduce, scale]);
+
+  const anim = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.get() }],
+  }));
+
+  return (
+    <Animated.View
+      style={[
+        {
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          backgroundColor: color,
+        },
+        anim,
+      ]}
+    />
+  );
+}
+
+function BouncyHeart({ delay, size, color }) {
+  const reduce = useReducedMotion();
+  const y = useSharedValue(0);
+  const opacity = useSharedValue(0.75);
+
+  useEffect(() => {
+    if (reduce) {
+      y.set(0);
+      opacity.set(1);
+      return undefined;
+    }
+    const start = setTimeout(() => {
+      y.set(
+        withRepeat(
+          withSequence(
+            withTiming(-6, { duration: 420, easing: EASE_OUT }),
+            withTiming(0, { duration: 420, easing: EASE_OUT })
+          ),
+          -1,
+          false
+        )
+      );
+      opacity.set(
+        withRepeat(
+          withSequence(
+            withTiming(1, { duration: 420, easing: EASE_OUT }),
+            withTiming(0.7, { duration: 420, easing: EASE_OUT })
+          ),
+          -1,
+          false
+        )
+      );
+    }, delay);
+    return () => clearTimeout(start);
+  }, [delay, opacity, reduce, y]);
+
+  const anim = useAnimatedStyle(() => ({
+    transform: [{ translateY: y.get() }],
+    opacity: opacity.get(),
+  }));
+
+  return (
+    <Animated.View style={anim}>
+      <Ionicons name="heart" size={size} color={color} />
+    </Animated.View>
+  );
+}
+
+export function HeartLoader({ size = 14, color = colors.rose, mono = false }) {
+  const palette = mono && color ? [color, color, color] : [colors.lilac, colors.rose, colors.gold];
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: Math.max(4, Math.round(size * 0.35)),
+      }}
+    >
+      {palette.map((tone, index) => (
+        <BouncyHeart key={`${tone}-${index}`} delay={index * 120} size={size} color={tone} />
+      ))}
+    </View>
+  );
+}
+
+export function SettleIn({ children, delay = 0, style }) {
+  const reduce = useReducedMotion();
+  if (reduce) {
+    return <View style={style}>{children}</View>;
+  }
+  return (
+    <Animated.View entering={FadeInDown.duration(motion.enterMs).delay(delay).easing(EASE_OUT)} style={style}>
+      {children}
+    </Animated.View>
+  );
+}
+
+export function ScreenExit({ children, active }) {
+  const reduce = useReducedMotion();
+  const opacity = useSharedValue(1);
+  const scale = useSharedValue(1);
+
+  useEffect(() => {
+    if (reduce) {
+      opacity.set(active ? 0.92 : 1);
+      scale.set(1);
+      return;
+    }
+    if (active) {
+      opacity.set(withTiming(0.55, { duration: 200, easing: EASE_OUT }));
+      scale.set(withTiming(0.98, { duration: 200, easing: EASE_OUT }));
+    } else {
+      opacity.set(1);
+      scale.set(1);
+    }
+  }, [active, opacity, reduce, scale]);
+
+  const anim = useAnimatedStyle(() => ({
+    opacity: opacity.get(),
+    transform: [{ scale: scale.get() }],
+    flex: 1,
+  }));
+
+  return <Animated.View style={anim}>{children}</Animated.View>;
+}
+
+const styles = StyleSheet.create({
+  pressCenter: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  scaleCenter: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  scaleStretch: {
+    alignSelf: 'stretch',
+  },
+});

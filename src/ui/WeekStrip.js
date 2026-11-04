@@ -1,8 +1,9 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import { dayMeta, nextDays } from '../lib/dates';
-import { colors, font } from '../theme';
+import { colors, font, radius, space } from '../theme';
 import { useLayout } from './layout';
 import { PressableScale } from './motion';
 
@@ -14,7 +15,12 @@ export default function WeekStrip({ selected, onSelect, marks = [], weather = {}
   const chipW = Math.max(tiny ? 48 : 52, Math.min(compact ? 58 : 64, Math.floor((usable - 40) / 5.35)));
 
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.row}
+      style={styles.strip}
+    >
       {days.map((day) => {
         const active = selected === day.iso;
         const sky = weather[day.iso];
@@ -22,11 +28,18 @@ export default function WeekStrip({ selected, onSelect, marks = [], weather = {}
           <PressableScale
             key={day.iso}
             center
-            onPress={() => onSelect(day.iso)}
+            accessibilityRole="button"
+            accessibilityLabel={`${day.isToday ? 'hoje' : day.dow} dia ${day.num}${busy.has(day.iso) ? ', com planos' : ''}`}
+            accessibilityState={{ selected: active }}
+            accessibilityHint="Mostra os planos deste dia"
+            onPress={() => {
+              Haptics.selectionAsync().catch(() => {});
+              onSelect(day.iso);
+            }}
             style={[
               styles.chip,
               { width: chipW },
-              day.isWeekend && styles.weekend,
+              day.isWeekend && !active && styles.weekend,
               day.isToday && !active && styles.today,
               active && styles.active,
             ]}
@@ -34,16 +47,23 @@ export default function WeekStrip({ selected, onSelect, marks = [], weather = {}
             <Text style={[styles.dow, tiny && styles.dowTiny, active && styles.on]} numberOfLines={1}>
               {day.isToday ? 'hoje' : day.dow}
             </Text>
-            <Text style={[styles.num, tiny && styles.numTiny, active && styles.on]} numberOfLines={1}>
+            <Text
+              style={[styles.num, tiny && styles.numTiny, active && styles.on, styles.tabular]}
+              numberOfLines={1}
+            >
               {day.num}
             </Text>
-            {sky && sky.icon ? (
-              <Ionicons name={sky.icon} size={13} color={active ? colors.white : colors.teal} style={{ marginTop: 3 }} />
-            ) : day.isToday ? (
-              <Ionicons name="heart" size={11} color={active ? colors.white : colors.rose} style={{ marginTop: 4 }} />
-            ) : (
-              <View style={styles.markSpacer} />
-            )}
+            <View style={styles.iconSlot}>
+              {sky && sky.icon ? (
+                <Ionicons
+                  name={sky.icon}
+                  size={14}
+                  color={active ? colors.white : colors.teal}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                />
+              ) : null}
+            </View>
             <View style={[styles.mark, busy.has(day.iso) ? (active ? styles.markOn : styles.markBusy) : null]} />
           </PressableScale>
         );
@@ -53,21 +73,33 @@ export default function WeekStrip({ selected, onSelect, marks = [], weather = {}
 }
 
 const styles = StyleSheet.create({
-  row: { gap: 8, paddingVertical: 4, paddingRight: 16 },
+  strip: { flexGrow: 0 },
+  row: {
+    gap: space.sm,
+    paddingVertical: space.xs,
+    paddingRight: space.lg,
+    alignItems: 'stretch',
+  },
   chip: {
-    minHeight: 84,
-    borderRadius: 22,
+    minHeight: 88,
+    borderRadius: radius.lg,
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 10,
+    paddingTop: 10,
+    paddingBottom: 8,
     paddingHorizontal: 2,
-    overflow: 'hidden',
   },
-  weekend: { backgroundColor: colors.peach },
-  today: { borderColor: colors.rose, borderWidth: 1.5, backgroundColor: colors.blush },
+  iconSlot: {
+    height: 18,
+    marginTop: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  weekend: { backgroundColor: colors.peach, borderColor: colors.border },
+  today: { borderColor: colors.rose, backgroundColor: colors.card },
   active: {
     backgroundColor: colors.rose,
     borderColor: colors.rose,
@@ -76,13 +108,13 @@ const styles = StyleSheet.create({
   dowTiny: { fontSize: 10 },
   num: { color: colors.ink, fontWeight: '700', fontSize: 18, marginTop: 2, fontFamily: font },
   numTiny: { fontSize: 16 },
+  tabular: { fontVariant: ['tabular-nums'] },
   on: { color: colors.white },
-  markSpacer: { height: 13, marginTop: 3 },
   mark: {
     width: 5,
     height: 5,
     borderRadius: 3,
-    marginTop: 4,
+    marginTop: 2,
     backgroundColor: 'transparent',
   },
   markBusy: { backgroundColor: colors.rose },

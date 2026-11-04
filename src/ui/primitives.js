@@ -1,9 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { repeatLabel } from '../lib/options';
-import { colors, font, people, personColor, shadow } from '../theme';
-import { FloatBreath, HeartLoader, PressableScale, PulseDot } from './motion';
+import { colors, font, people, radius, shadow, space, type } from '../theme';
+import { HeartLoader, PressableScale, PulseDot, SettleIn } from './motion';
 
 function breakLong(text) {
   return String(text || '').replace(/([/?&=])/g, '$1\u200B');
@@ -32,13 +32,16 @@ export function Avatar({ personId, size = 42 }) {
 export function CoupleAvatars({ size = 44 }) {
   const heart = Math.max(16, Math.round(size * 0.42));
   return (
-    <FloatBreath>
-      <View style={styles.couple}>
-        <Avatar personId="elias" size={size} />
-        <View style={{ marginLeft: -12 }}>
+    <SettleIn>
+      <View style={[styles.couple, { paddingBottom: 4 }]} accessibilityLabel="Elias e Érica">
+        <SettleIn delay={40}>
+          <Avatar personId="elias" size={size} />
+        </SettleIn>
+        <SettleIn delay={90} style={{ marginLeft: -12 }}>
           <Avatar personId="erica" size={size} />
-        </View>
-        <View
+        </SettleIn>
+        <SettleIn
+          delay={180}
           style={[
             styles.heartBadge,
             {
@@ -46,14 +49,14 @@ export function CoupleAvatars({ size = 44 }) {
               height: heart,
               borderRadius: heart / 2,
               left: size - heart / 2 - 6,
-              bottom: -2,
+              bottom: 0,
             },
           ]}
         >
           <Ionicons name="heart" size={Math.max(8, heart - 7)} color={colors.white} />
-        </View>
+        </SettleIn>
       </View>
-    </FloatBreath>
+    </SettleIn>
   );
 }
 
@@ -92,9 +95,11 @@ export function ChipRow({ children, style }) {
 export function SectionTitle({ title, count }) {
   return (
     <View style={styles.sectionRow}>
-      <Text style={styles.sectionTitle}>{title}</Text>
+      <Text style={styles.sectionTitle} accessibilityRole="header" accessibilityLevel={2}>
+        {title}
+      </Text>
       {count != null ? (
-        <View style={styles.sectionBadge}>
+        <View style={styles.sectionBadge} accessibilityLabel={`${count} planos`}>
           <Text style={styles.sectionCount}>{count}</Text>
         </View>
       ) : null}
@@ -122,22 +127,9 @@ export function SettingBlock({ icon, title, text, children }) {
 }
 
 export function Button({ label, onPress, variant = 'primary', loading, icon }) {
-  const bg = variant === 'primary' ? colors.rose : variant === 'teal' ? colors.teal : colors.card;
+  const bg = variant === 'primary' ? colors.roseDark : variant === 'teal' ? colors.teal : colors.card;
   const fg = variant === 'ghost' ? colors.muted : colors.white;
-  const [hold, setHold] = useState(false);
-
-  useEffect(() => {
-    if (loading) {
-      setHold(true);
-      return undefined;
-    }
-    const timer = setTimeout(() => setHold(false), 500);
-    return () => {
-      if (timer) clearTimeout(timer);
-    };
-  }, [loading]);
-
-  const busy = !!(loading || hold);
+  const busy = !!loading;
 
   return (
     <PressableScale
@@ -169,28 +161,55 @@ export function Button({ label, onPress, variant = 'primary', loading, icon }) {
 }
 
 export function StatusPill({ synced, code }) {
+  const label = synced ? `Juntos, sincronizado, código ${code}` : `Sem internet, código ${code}`;
   return (
-    <View style={[styles.pill, { backgroundColor: synced ? '#E4F2EF' : '#FFF4D6' }]}>
+    <View
+      accessible
+      accessibilityRole="text"
+      accessibilityLabel={label}
+      style={[styles.pill, { backgroundColor: synced ? colors.okSoft : colors.warnSoft }]}
+    >
       <PulseDot color={synced ? colors.teal : colors.gold} />
-      <Text style={[styles.pillText, { color: synced ? colors.teal : '#7A5B14' }]} numberOfLines={1}>
+      <Text
+        style={[styles.pillText, { color: synced ? colors.teal : colors.warnInk }]}
+        numberOfLines={1}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
         {synced ? `juntos · ${code}` : `sem internet · ${code}`}
       </Text>
     </View>
   );
 }
 
-export function EmptyState({ icon = 'heart-outline', title, text }) {
+export function EmptyState({
+  icon = 'cafe-outline',
+  title,
+  text,
+  actionLabel,
+  onAction,
+  tone = 'day',
+}) {
+  const soft = tone === 'agenda' ? colors.mist : colors.soft;
   return (
-    <View style={styles.empty}>
-      <View style={styles.emptyArt}>
-        <View style={[styles.emptyBlob, { backgroundColor: colors.lilacSoft, left: 0 }]} />
-        <View style={[styles.emptyBlob, { backgroundColor: colors.blush, left: 18 }]} />
-        <View style={styles.emptyIcon}>
-          <Ionicons name={icon} size={20} color={colors.rose} />
-        </View>
+    <View style={[styles.empty, { backgroundColor: soft }]}>
+      <View style={[styles.emptyIconAlone, tone === 'agenda' && styles.emptyIconAgenda]}>
+        <Ionicons name={icon} size={22} color={colors.roseDark} />
       </View>
       <Text style={styles.emptyTitle}>{title}</Text>
       <Text style={styles.emptyText}>{text}</Text>
+      {actionLabel && onAction ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={actionLabel}
+          accessibilityHint="Abre o formulário para combinar um plano"
+          onPress={onAction}
+          style={styles.emptyCta}
+        >
+          <Ionicons name="heart" size={14} color={colors.white} accessibilityElementsHidden />
+          <Text style={styles.emptyCtaText}>{actionLabel}</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -198,40 +217,74 @@ export function EmptyState({ icon = 'heart-outline', title, text }) {
 export function EventCard({ item, onPress }) {
   if (!item) return null;
   const whoId = item.forWho === 'ambos' ? item.createdBy : item.forWho;
-  const accent = personColor(whoId);
+  const wash =
+    item.forWho === 'ambos' ? colors.soft : whoId === 'elias' ? colors.lilacSoft : colors.blush;
+  const whoLabel = item.forWho === 'ambos' ? 'Nós dois' : people[item.forWho]?.name || 'Nós dois';
+  const a11y = [item.title, item.time, whoLabel].filter(Boolean).join(', ');
   return (
-    <PressableScale onPress={onPress} style={[styles.card, shadow.card]}>
+    <PressableScale
+      accessibilityRole="button"
+      accessibilityLabel={a11y}
+      accessibilityHint="Abre para editar este plano"
+      onPress={onPress}
+      style={[styles.card, shadow.card, { backgroundColor: wash }]}
+    >
       <View style={styles.cardInner}>
-      <View style={[styles.accent, { backgroundColor: accent }]} />
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <View style={styles.cardTop}>
-          <Text style={styles.cardTitle} numberOfLines={2}>{item.title}</Text>
-          {item.time ? (
-            <View style={styles.timePill}>
-              <Ionicons name="time-outline" size={12} color={colors.teal} />
-              <Text style={styles.timeText}>{item.time}</Text>
-            </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <View style={styles.cardTop}>
+            <Text style={styles.cardTitle} numberOfLines={2}>
+              {item.title}
+            </Text>
+            {item.time ? (
+              <View style={styles.timePill}>
+                <Ionicons name="time-outline" size={12} color={colors.teal} accessibilityElementsHidden />
+                <Text style={styles.timeText}>{item.time}</Text>
+              </View>
+            ) : null}
+          </View>
+          <View style={styles.metaRow}>
+            {item.forWho === 'ambos' ? (
+              <View style={styles.miniCouple} accessible={false}>
+                <Avatar personId="elias" size={20} />
+                <View style={{ marginLeft: -7 }}>
+                  <Avatar personId="erica" size={20} />
+                </View>
+              </View>
+            ) : (
+              <Avatar personId={whoId} size={20} />
+            )}
+            <Text style={styles.meta} numberOfLines={2}>
+              {whoLabel}
+              {item.notifyDayBefore || item.notifyOnDay || item.notifyTwoDaysBefore || item.notifyAtTime
+                ? ' · lembrete'
+                : ''}
+              {repeatLabel(item) ? ` · ${repeatLabel(item)}` : ''}
+            </Text>
+          </View>
+          {item.notes ? (
+            <Text style={styles.notes} numberOfLines={2}>
+              {item.notes}
+            </Text>
           ) : null}
         </View>
-        <View style={styles.metaRow}>
-          {item.forWho === 'ambos' ? (
-            <View style={styles.miniCouple}>
-              <Avatar personId="elias" size={18} />
-              <View style={{ marginLeft: -7 }}>
-                <Avatar personId="erica" size={18} />
-              </View>
-            </View>
-          ) : (
-            <Avatar personId={whoId} size={18} />
-          )}
-          <Text style={styles.meta} numberOfLines={2}>
-            {item.forWho === 'ambos' ? 'Nós dois' : people[item.forWho]?.name || 'Nós dois'}
-            {item.notifyDayBefore || item.notifyOnDay || item.notifyTwoDaysBefore || item.notifyAtTime ? ' · lembrete' : ''}
-            {repeatLabel(item) ? ` · ${repeatLabel(item)}` : ''}
-          </Text>
-        </View>
-        {item.notes ? <Text style={styles.notes} numberOfLines={2}>{item.notes}</Text> : null}
       </View>
+    </PressableScale>
+  );
+}
+
+export function Fab({ label = 'Combinar', compact, onPress, style }) {
+  return (
+    <PressableScale
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint="Abre o formulário para combinar um plano"
+      style={[styles.fab, shadow.fab, style]}
+      onPress={onPress}
+      center
+    >
+      <View style={[styles.fabInner, compact && styles.fabInnerCompact]}>
+        <Ionicons name="heart" size={16} color={colors.white} accessibilityElementsHidden />
+        {compact ? null : <Text style={styles.fabText}>{label}</Text>}
       </View>
     </PressableScale>
   );
@@ -249,14 +302,14 @@ const styles = StyleSheet.create({
   },
   miniCouple: { flexDirection: 'row', alignItems: 'center' },
   sectionRow: {
-    marginTop: 24,
-    marginBottom: 12,
+    marginTop: space.section,
+    marginBottom: space.md,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
+    gap: space.sm,
   },
-  sectionTitle: { fontWeight: '700', color: colors.ink, fontSize: 17, fontFamily: font, flex: 1, letterSpacing: -0.2 },
+  sectionTitle: { ...type.section, flex: 1 },
   sectionBadge: {
     backgroundColor: colors.peach,
     borderRadius: 999,
@@ -266,12 +319,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 8,
   },
-  sectionCount: { color: colors.roseDark, fontWeight: '700', fontSize: 12, fontFamily: font },
+  sectionCount: { ...type.caption, color: colors.roseDark, fontWeight: '700' },
   setting: {
-    marginTop: 14,
+    marginTop: space.lg,
     backgroundColor: colors.card,
     borderRadius: 22,
-    padding: 16,
+    padding: space.lg,
     borderWidth: 1,
     borderColor: colors.border,
     overflow: 'hidden',
@@ -287,8 +340,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  settingTitle: { fontWeight: '700', color: colors.ink, fontFamily: font, fontSize: 16, flexShrink: 1 },
-  settingText: { color: colors.muted, lineHeight: 20, fontFamily: font, marginTop: 2, flexShrink: 1 },
+  settingTitle: { ...type.body, fontWeight: '700', flexShrink: 1 },
+  settingText: { ...type.meta, marginTop: 2, flexShrink: 1 },
   chipRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -307,13 +360,14 @@ const styles = StyleSheet.create({
     backgroundColor: colors.soft,
     borderRadius: 16,
     paddingHorizontal: 8,
-    paddingVertical: 9,
-    minHeight: 40,
+    paddingVertical: 10,
+    minHeight: 44,
     borderWidth: 1,
     borderColor: colors.border,
     justifyContent: 'center',
     alignItems: 'center',
     width: '100%',
+    overflow: 'hidden',
   },
   chipText: {
     color: colors.ink,
@@ -324,6 +378,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     flexShrink: 1,
     width: '100%',
+    includeFontPadding: false,
   },
   chipTextOn: { color: colors.white },
   button: {
@@ -370,67 +425,87 @@ const styles = StyleSheet.create({
   },
   pillText: { fontWeight: '700', fontSize: 12, flexShrink: 1, fontFamily: font },
   empty: {
-    backgroundColor: colors.card,
-    borderRadius: 22,
-    padding: 20,
+    borderRadius: radius.lg,
+    paddingVertical: space.xl,
+    paddingHorizontal: space.lg,
     borderWidth: 1,
     borderColor: colors.border,
     alignItems: 'flex-start',
-    gap: 6,
+    gap: space.sm,
   },
-  emptyArt: {
-    width: 56,
-    height: 36,
-    marginBottom: 4,
-    justifyContent: 'center',
-  },
-  emptyBlob: {
-    position: 'absolute',
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    top: 2,
-  },
-  emptyIcon: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: colors.white,
+  emptyIconAlone: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: 12,
-    zIndex: 1,
+    marginBottom: space.xs,
   },
-  emptyTitle: { fontWeight: '700', color: colors.ink, fontSize: 16, fontFamily: font },
-  emptyText: { color: colors.muted, lineHeight: 20, fontFamily: font },
+  emptyIconAgenda: {
+    backgroundColor: colors.blush,
+    borderColor: colors.roseLine,
+  },
+  emptyTitle: { ...type.section },
+  emptyText: { ...type.bodyMuted, lineHeight: 22 },
+  emptyCta: {
+    marginTop: space.sm,
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    paddingHorizontal: space.lg,
+    minHeight: 48,
+    backgroundColor: colors.roseDark,
+    borderRadius: radius.md,
+  },
+  emptyCtaText: { ...type.label, color: colors.white, fontWeight: '700' },
   card: {
-    backgroundColor: colors.card,
-    borderRadius: 20,
-    padding: 14,
-    marginBottom: 10,
+    borderRadius: radius.md,
+    paddingVertical: space.md,
+    paddingHorizontal: space.lg,
+    marginBottom: space.sm,
     borderWidth: 1,
     borderColor: colors.border,
   },
   cardInner: {
     flexDirection: 'row',
-    gap: 10,
     width: '100%',
   },
-  accent: { width: 4, borderRadius: 99 },
   cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  cardTitle: { flex: 1, minWidth: 0, fontSize: 16, fontWeight: '700', color: colors.ink, fontFamily: font },
+  cardTitle: { ...type.body, flex: 1, minWidth: 0, fontWeight: '700' },
   timePill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: colors.soft,
+    backgroundColor: colors.card,
     borderRadius: 999,
     paddingHorizontal: 8,
     paddingVertical: 4,
     flexShrink: 0,
   },
   timeText: { color: colors.teal, fontWeight: '700', fontSize: 12, fontFamily: font },
-  metaRow: { marginTop: 8, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  meta: { color: colors.muted, fontFamily: font, flex: 1, minWidth: 0, flexShrink: 1 },
-  notes: { marginTop: 6, color: colors.ink, fontFamily: font, lineHeight: 20, flexShrink: 1 },
+  metaRow: { marginTop: space.sm, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  meta: { ...type.meta, flex: 1, minWidth: 0, flexShrink: 1 },
+  notes: { ...type.meta, marginTop: 6, color: colors.ink, flexShrink: 1 },
+  fab: {
+    backgroundColor: colors.roseDark,
+    borderRadius: 999,
+  },
+  fabInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.sm,
+    paddingHorizontal: 20,
+    height: 56,
+    minWidth: 56,
+  },
+  fabInnerCompact: {
+    paddingHorizontal: 16,
+    height: 52,
+  },
+  fabText: { ...type.body, color: colors.white, fontWeight: '700' },
 });

@@ -38,7 +38,6 @@
     "expo",
     "Pressable",
     "screencap",
-    "Radon",
     "Quokka"
   ],
   "color-highlight.markerType": "dot-before",
@@ -74,5 +73,30 @@
     "**/android/**": true,
     "**/.expo/**": true,
     "**/node_modules/**": true
+  },
+  "terminal.integrated.env.windows": {
+    "ANDROID_HOME": "C:\\Android\\sdk",
+    "ANDROID_SDK_ROOT": "C:\\Android\\sdk",
+    "GRADLE_USER_HOME": "C:\\g",
+    "NOS_DOIS_AVD": "NosDoisPixel35",
+    "EXPO_NO_TELEMETRY": "1",
+    "Path": "C:\\Program Files\\nodejs;C:\\Android\\sdk\\emulator;C:\\Android\\sdk\\platform-tools;C:\\Android\\sdk\\cmdline-tools\\latest\\bin;${env:Path}"
+  },
+  "npm.scriptExplorerAction": "run",
+  "task.allowAutomaticTasks": "on",
+  "terminal.integrated.profiles.windows": {
+    "PowerShell": {
+      "source": "PowerShell",
+      "args": ["-NoLogo", "-ExecutionPolicy", "Bypass"]
+    },
+    "Command Prompt": {
+      "path": "C:\\Windows\\System32\\cmd.exe",
+      "args": ["/d", "/k"]
+    }
+  },
+  "terminal.integrated.defaultProfile.windows": "PowerShell",
+  "terminal.integrated.automationProfile.windows": {
+    "path": "C:\\Windows\\System32\\cmd.exe",
+    "args": ["/d", "/c"]
   }
 }

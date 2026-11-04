@@ -82,10 +82,7 @@ export function AppProvider({ children }) {
   }, [ready]);
 
   useEffect(() => {
-    if (!coupleCode) {
-      setEvents([]);
-      return undefined;
-    }
+    if (!coupleCode) return undefined;
     lastNotifySig.current = '';
     const unsub = subscribeEvents(coupleCode, (next) => {
       const list = Array.isArray(next) ? next : [];
@@ -129,7 +126,7 @@ export function AppProvider({ children }) {
       ready,
       who,
       coupleCode,
-      events,
+      events: coupleCode ? events : [],
       saving,
       synced,
       city,
@@ -137,22 +134,38 @@ export function AppProvider({ children }) {
       prefs,
       patchPrefs,
       chooseWho: async (personId) => persistProfile(personId, coupleCode),
+      prepareCouple: async () => {
+        const code = createCoupleCode();
+        await ensureCouple(code, who);
+        return code;
+      },
       createCouple: async () => {
         const code = createCoupleCode();
         await ensureCouple(code, who);
         await persistProfile(who, code);
         return code;
       },
+      commitCouple: async (rawCode) => {
+        const code = normalizeCoupleCode(rawCode);
+        if (code.replace('-', '').length !== 6) {
+          throw new Error('Código incompleto. São 6 caracteres, tipo ABC-DEF.');
+        }
+        await persistProfile(who, code);
+        return code;
+      },
       joinCouple: async (typedCode) => {
         const code = normalizeCoupleCode(typedCode);
         if (code.replace('-', '').length !== 6) {
-          throw new Error('O código precisa ter 6 caracteres.');
+          throw new Error('Código incompleto. São 6 caracteres, tipo ABC-DEF.');
         }
         await ensureCouple(code, who);
         await persistProfile(who, code);
         return code;
       },
       upsertEvent: async (event) => {
+        if (!coupleCode) {
+          throw new Error('Este celular ainda não entrou no espaço do casal. Volta e cola o código.');
+        }
         setSaving(true);
         try {
           await saveEvent(coupleCode, {
@@ -162,16 +175,25 @@ export function AppProvider({ children }) {
             createdAt: event.createdAt || Date.now(),
           });
         } catch (error) {
-          throw new Error('Não deu para salvar o plano. Tenta de novo.');
+          const msg = (error && error.message) || '';
+          if (/Sem código/i.test(msg)) {
+            throw new Error('Este celular ainda não entrou no espaço do casal. Volta e cola o código.');
+          }
+          throw new Error(
+            'Não deu para guardar o plano. Confere a internet — o que já estava na agenda continua aí.'
+          );
         } finally {
           setSaving(false);
         }
       },
       deleteEvent: async (eventId) => {
+        if (!coupleCode) {
+          throw new Error('Sem espaço do casal neste celular.');
+        }
         try {
           await removeEvent(coupleCode, eventId);
         } catch (error) {
-          throw new Error('Não deu para apagar o plano.');
+          throw new Error('Não deu para apagar. Tenta de novo em alguns segundos.');
         }
       },
       leaveCouple: async () => {

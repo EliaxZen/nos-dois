@@ -7,7 +7,7 @@ import { buildNotificationJobs } from '../src/lib/notifications.js';
 import { DEFAULT_PREFS, mergePrefs, normalizeRepeat, REPEAT_OPTIONS, repeatLabel } from '../src/lib/options.js';
 import { asArray, asObject, fetchJson, parseJson, runSafe, runSafeAsync } from '../src/lib/safe.js';
 import { mergeStates } from '../src/lib/sync.js';
-import { colors, otherPerson, people, personColor, personName } from '../src/theme.js';
+import { colors, otherPerson, people, personColor, personName } from '../src/theme/index.js';
 
 const results = [];
 

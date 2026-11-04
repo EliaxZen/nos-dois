@@ -1,0 +1,26 @@
+/** Brand palette — cream / rose / lilac. Do not replace with generic SaaS purple. */
+export const colors = {
+  bg: '#F8F1EA',
+  card: '#FFFCFA',
+  ink: '#2F2723',
+  muted: '#6B5A54',
+  rose: '#D46A86',
+  roseDark: '#B04A68',
+  lilac: '#9A7BB8',
+  teal: '#3D6B66',
+  gold: '#D4A05A',
+  border: '#EBDCD2',
+  white: '#FFFFFF',
+  danger: '#B42318',
+  peach: '#F6E2D6',
+  soft: '#FFF7F2',
+  mist: '#F3E6F0',
+  blush: '#FBE8EE',
+  lilacSoft: '#EEE4F5',
+  /** Feedback washes — keep tinted, never raw gray */
+  alertSoft: '#F8E4E6',
+  okSoft: '#E7F0EE',
+  warnSoft: '#FFF4D6',
+  warnInk: '#7A5B14',
+  roseLine: '#E8B8C4',
+};
