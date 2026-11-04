@@ -39,3 +39,15 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# APKs e builds locais
+*.apk
+*.aab
+*.ap_
+nos-dois.apk
+nos-dois-apk.apk
+
+# testes / logs locais
+phone-test/
+*.log
+.gradle/

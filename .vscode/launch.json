@@ -1,0 +1,42 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Expo: Debug (attach)",
+      "type": "expo",
+      "request": "attach",
+      "projectRoot": "${workspaceFolder}",
+      "bundlerPort": 8081
+    },
+    {
+      "name": "Expo Web Preview (Chrome)",
+      "request": "launch",
+      "type": "chrome",
+      "url": "http://localhost:8081",
+      "webRoot": "${workspaceFolder}",
+      "preLaunchTask": "Expo: Start Web (preview no Cursor)"
+    },
+    {
+      "name": "Expo Web Preview (Edge DevTools)",
+      "request": "launch",
+      "type": "msedge",
+      "url": "http://localhost:8081",
+      "webRoot": "${workspaceFolder}",
+      "preLaunchTask": "Expo: Start Web (preview no Cursor)"
+    },
+    {
+      "name": "Attach React Native Debugger",
+      "cwd": "${workspaceFolder}",
+      "type": "reactnative",
+      "request": "attach",
+      "platform": "android"
+    },
+    {
+      "name": "Debug Android (React Native Tools)",
+      "cwd": "${workspaceFolder}",
+      "type": "reactnative",
+      "request": "launch",
+      "platform": "android"
+    }
+  ]
+}

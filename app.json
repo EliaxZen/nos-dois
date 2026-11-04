@@ -1,24 +1,60 @@
 {
   "expo": {
-    "name": "nos-dois",
+    "name": "Nós Dois",
     "slug": "nos-dois",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
+    "scheme": "nosdois",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#F8EFE8"
+    },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.eliaserica.nosdois",
+      "infoPlist": {
+        "NSUserNotificationsUsageDescription": "Para avisar vocês no dia ou um dia antes do que combinaram.",
+        "NSLocationWhenInUseUsageDescription": "Para puxar o clima, o ar e o horário do sol da cidade certa."
+      }
     },
     "android": {
+      "package": "com.eliaserica.nosdois",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#F8EFE8",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
-      }
+      },
+      "permissions": [
+        "POST_NOTIFICATIONS",
+        "RECEIVE_BOOT_COMPLETED",
+        "VIBRATE",
+        "SCHEDULE_EXACT_ALARM",
+        "USE_EXACT_ALARM",
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      [
+        "expo-notifications",
+        {
+          "color": "#D46A86",
+          "defaultChannel": "agenda"
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Para puxar o clima, o ar e o horário do sol da cidade certa."
+        }
+      ]
+    ]
   }
 }

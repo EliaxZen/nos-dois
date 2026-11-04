@@ -1,0 +1,27 @@
+Nós Dois — agenda do Elias e da Érica
+=====================================
+
+Não precisa de Firebase.
+
+Como vocês se conectam
+- Cada um escolhe quem é (Elias ou Érica)
+- Um toca em "Criar nosso espaço"
+- Manda o código (tipo ABC-DEF)
+- O outro entra com o mesmo código
+- Em alguns segundos os dois veem a mesma agenda
+
+Testar agora no celular
+- Instala o Expo Go
+- Nesta pasta: npx expo start
+- Lê o QR Code nos dois Androids
+
+Gerar o APK sem Expo EAS e sem Android Studio
+1. Abre o GitHub Desktop e publica esta pasta num repositório privado
+2. No GitHub: Actions > Gerar APK > Run workflow
+3. Quando terminar, baixa o arquivo nos-dois-apk
+4. Os dois instalam o mesmo APK (permitir app de origem desconhecida)
+
+Esse fluxo é o mesmo dos projetos open source:
+- https://github.com/GregPetropoulos/Android-APK-NO-EAS
+- https://github.com/android-actions/setup-android
+- https://github.com/hisaabo/hisaabo/blob/main/.github/workflows/build-android.yml
