@@ -6,6 +6,7 @@ const eslintPluginPrettierRecommended = require('eslint-plugin-prettier/recommen
 module.exports = defineConfig([
   expoConfig,
   eslintPluginPrettierRecommended,
+  // global ignores: must be an object with only `ignores`, or it only scopes the rules below
   {
     ignores: [
       'dist/**',
@@ -19,6 +20,8 @@ module.exports = defineConfig([
       'node_modules/**',
       'coverage/**',
     ],
+  },
+  {
     rules: {
       'prettier/prettier': 'warn',
       'react/react-in-jsx-scope': 'off',
