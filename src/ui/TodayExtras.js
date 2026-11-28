@@ -72,20 +72,29 @@ export default function TodayExtras({ extras, selected, isToday, onUseIdea, skyL
 
       {wait.bridge ? <BridgeLoader /> : null}
       {hasBridge ? (
-        <Text style={styles.bridge} numberOfLines={2}>
-          {extras.longWeekend.current ? 'Fim de semana prolongado' : 'Feriado em ponte'}
-          {' · '}
-          {formatLong(extras.longWeekend.start)} a {formatLong(extras.longWeekend.end)}
-        </Text>
+        <View style={[styles.row, styles.bridgeRow]}>
+          <Ionicons name="calendar-outline" size={16} color={colors.warnInk} accessibilityElementsHidden />
+          <Text style={styles.bridge} numberOfLines={2}>
+            {extras.longWeekend.current ? 'Fim de semana prolongado' : 'Feriado em ponte'}
+            {' · '}
+            {formatLong(extras.longWeekend.start)} a {formatLong(extras.longWeekend.end)}
+          </Text>
+        </View>
       ) : null}
 
       {wait.meta ? <MetaLoader /> : null}
-      {showMetaLine && !hasIdea && !wait.idea ? <Text style={styles.meta}>{metaLine}</Text> : null}
+      {showMetaLine && !hasIdea && !wait.idea ? (
+        <View style={styles.metaRow}>
+          <Ionicons name="partly-sunny-outline" size={14} color={colors.teal} accessibilityElementsHidden />
+          <Text style={styles.meta}>{metaLine}</Text>
+        </View>
+      ) : null}
 
       {wait.idea ? <IdeaLoader /> : null}
       {hasIdea ? (
         <View style={styles.idea}>
           <View style={styles.ideaBody}>
+            <Text style={styles.ideaKicker}>Ideia pra hoje</Text>
             <Text style={styles.ideaTitle} numberOfLines={2}>
               {extras.dateIdea.title}
             </Text>
@@ -107,7 +116,7 @@ export default function TodayExtras({ extras, selected, isToday, onUseIdea, skyL
             style={styles.ideaBtn}
             center
           >
-            <Text style={styles.ideaBtnText}>combinar</Text>
+            <Text style={styles.ideaBtnText}>Combinar</Text>
           </PressableScale>
         </View>
       ) : null}
@@ -116,7 +125,7 @@ export default function TodayExtras({ extras, selected, isToday, onUseIdea, skyL
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: space.sm, marginBottom: space.md },
+  wrap: { gap: space.sm, marginTop: space.sm, marginBottom: space.md },
   row: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -127,29 +136,29 @@ const styles = StyleSheet.create({
   alert: { backgroundColor: colors.alertSoft },
   alertTitle: { ...type.label, color: colors.roseDark, flexShrink: 1 },
   alertText: { ...type.meta, marginTop: 2, color: colors.ink, flexShrink: 1 },
-  bridge: { ...type.meta, color: colors.roseDark, fontWeight: '600' },
-  meta: { ...type.meta, color: colors.teal, fontWeight: '600' },
+  bridgeRow: { backgroundColor: colors.warnSoft, alignItems: 'center' },
+  bridge: { ...type.meta, color: colors.warnInk, fontWeight: '600', flex: 1, flexShrink: 1 },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.xs },
+  meta: { ...type.meta, color: colors.teal, fontWeight: '600', flex: 1, flexShrink: 1 },
   idea: {
     backgroundColor: colors.blush,
     borderRadius: radius.lg,
     padding: space.lg,
-    borderWidth: 1,
-    borderColor: colors.roseLine,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,
   },
   ideaBody: { flex: 1, minWidth: 0, gap: 2 },
-  ideaTitle: { ...type.label, color: colors.ink },
+  ideaKicker: { ...type.caption, color: colors.roseDark },
+  ideaTitle: { ...type.section, color: colors.ink },
   ideaWhy: { ...type.meta, color: colors.muted },
-  ideaMeta: { ...type.caption, color: colors.teal, marginTop: 4, fontWeight: '600' },
+  ideaMeta: { ...type.caption, color: colors.teal, marginTop: space.xs },
   ideaBtn: {
     backgroundColor: colors.roseDark,
-    borderRadius: 999,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    borderRadius: radius.md,
+    paddingHorizontal: space.lg,
     minHeight: 44,
     justifyContent: 'center',
   },
-  ideaBtnText: { ...type.caption, color: colors.white, fontWeight: '700' },
+  ideaBtnText: { ...type.label, color: colors.white, fontWeight: '700' },
 });

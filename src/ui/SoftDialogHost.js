@@ -64,7 +64,7 @@ export default function SoftDialogHost() {
         />
         <View style={styles.cardWrap} accessibilityViewIsModal>
           <FadeIn replayKey={payload.key}>
-            <View style={[styles.card, shadow.card]} accessibilityRole="alert">
+            <View style={[styles.card, shadow.raised]} accessibilityRole="alert">
               <View style={styles.top}>
                 <CoupleAvatars size={40} />
                 <View style={[styles.iconBadge, danger && styles.iconBadgeDanger]}>
@@ -119,7 +119,7 @@ export default function SoftDialogHost() {
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(47, 39, 35, 0.42)',
+    backgroundColor: colors.scrim,
     justifyContent: 'center',
     paddingHorizontal: space.lg,
   },
@@ -127,27 +127,27 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.card,
     borderRadius: radius.xl,
-    padding: space.lg,
-    borderWidth: 1,
+    padding: space.xl,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.roseLine,
   },
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.md },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.lg },
   iconBadge: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: colors.blush,
     alignItems: 'center',
     justifyContent: 'center',
   },
   iconBadgeDanger: { backgroundColor: colors.alertSoft },
-  eyebrow: { ...type.caption, color: colors.roseDark, letterSpacing: 0.4, marginBottom: 4 },
+  eyebrow: { ...type.caption, color: colors.roseDark, marginBottom: space.xs },
   title: { ...type.titleSm, color: colors.ink },
-  message: { ...type.body, color: colors.muted, marginTop: space.sm, lineHeight: 22 },
-  actions: { marginTop: space.lg, gap: space.sm },
+  message: { ...type.bodyMuted, marginTop: space.sm },
+  actions: { marginTop: space.xl, gap: space.sm },
   btn: {
-    minHeight: 48,
-    borderRadius: 999,
+    minHeight: 50,
+    borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: space.lg,
@@ -157,8 +157,8 @@ const styles = StyleSheet.create({
   },
   btnPrimary: { backgroundColor: colors.roseDark, borderColor: colors.roseDark },
   btnDanger: { backgroundColor: colors.danger, borderColor: colors.danger },
-  btnGhost: { backgroundColor: 'transparent', borderColor: colors.border },
-  btnText: { ...type.label, color: colors.ink },
+  btnGhost: { backgroundColor: 'transparent', borderColor: 'transparent' },
+  btnText: { ...type.button, color: colors.ink, textAlign: 'center' },
   btnTextOn: { color: colors.white },
   btnTextGhost: { color: colors.muted },
 });

@@ -28,8 +28,8 @@ export default function NativePicker({ label, selectedValue, onValueChange, opti
 }
 
 const styles = StyleSheet.create({
-  wrap: { marginTop: space.sm },
-  label: { ...type.caption, color: colors.muted, marginBottom: space.xs },
+  wrap: { marginTop: space.lg },
+  label: { ...type.label, color: colors.ink, marginBottom: space.xs },
   hint: { ...type.meta, marginBottom: space.sm },
   chips: { marginTop: space.xs },
 });

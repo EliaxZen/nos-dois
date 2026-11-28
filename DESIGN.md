@@ -18,10 +18,12 @@ colors:
   muted: "#6B5A54"
   border: "#EBDCD2"
   rose: "#D46A86"
-  roseDark: "#B04A68"
+  roseDark: "#A9445F"
   lilac: "#9A7BB8"
+  lilacDark: "#76589A"
   teal: "#3D6B66"
   gold: "#D4A05A"
+  goldDark: "#86601F"
   white: "#FFFFFF"
   danger: "#B42318"
   splash: "#F8EFE8"
@@ -35,10 +37,17 @@ typography:
   label: { size: 14, weight: 600 }
   meta: { size: 13, weight: 400 }
   caption: { size: 12, weight: 600 }
+  button: { size: 16, weight: 700 }
+  chip: { size: 13, weight: 600 }
+  numeral: { size: 18, weight: 700, tabular: true }
+  code: { size: 34, weight: 700, tracking: 4, tabular: true }
   source: "src/theme/ → type"
 rounded:
+  field: "12px"
+  button: "16px"
   chip: "999px"
   card: "20px"
+  hero: "28px"
   avatar: "999px"
   fab: "999px"
 spacing:
@@ -84,6 +93,7 @@ Visual language íntima e warm: fundo creme, tipografia de sistema, acentos rose
 - **Brand:** `rose` / `roseDark` (Érica + CTA), `lilac` (Elias), `gold` (neutro do casal), `teal` (chips ativos)
 - **Feedback washes:** `alertSoft`, `okSoft`, `warnSoft` / `warnInk`, `roseLine` — nunca hex solto nas telas
 - **Feedback:** `danger`
+- **AA sólido:** branco nunca sobre `rose`/`lilac`/`gold` puros (3.4 / 3.6 / 2.3:1). Fundo sólido com texto branco usa `roseDark` / `lilacDark` / `goldDark` (`solidOf(cor)`); `roseDark` passa 4.5:1 em todos os washes.
 - Manter a paleta warm; ao evoluir, refinar contraste e hierarquia — não trocar por dark/purple SaaS genérico.
 
 ## Typography
@@ -96,8 +106,7 @@ Mobile-first, portrait. Safe areas; cards empilhados; week strip e calendário c
 
 ## Elevation & Depth
 
-- Card: sombra lilac suave (`shadow.card`)
-- FAB: sombra rose mais forte (`shadow.fab`)
+- Sombras em `boxShadow` (nativo + web), três níveis: `shadow.card`, `shadow.raised` (diálogo), `shadow.fab`
 - Preferir elevação leve + borda `border` em vez de multi-layer glow
 
 ## Shapes
@@ -114,6 +123,8 @@ Primitivos em `src/ui/primitives.js` e motion em `src/ui/motion.js`: Avatar, Cou
 - Usar tokens de `src/theme/` (colors, type, space, radius, shadow, motion) — nunca hardcode de cores soltas em telas novas
 - Tratar rose/lilac como identidade das pessoas
 - Motion sutil (`PressableScale`, `FloatBreath`) — preferir `expo-animation` / Reanimated quando evoluir
+- Press: botões escalam (`pressScale`), cards quase nada (`pressScaleSoft`), rows de lista mudam o fundo (`colors.pressed`). Entrada só em troca de estado; stagger ≤ 120ms; reduced motion = estado final, loops parados
+- Listas de ações/atalhos: `Group` + `ActionRow` (linhas finas), não um card ou botão outline por item
 - Manter PT-BR íntimo
 
 **Don't**

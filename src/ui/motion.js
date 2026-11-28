@@ -12,7 +12,7 @@ import Animated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
-import { colors, motion } from '../theme';
+import { colors, motion, radius as radii, space } from '../theme';
 import { webPressStyle } from './webChrome';
 
 const EASE_OUT = Easing.bezier(...motion.easeOut);
@@ -102,7 +102,7 @@ export function ListEnter({ children, index = 0, style }) {
   return (
     <Animated.View
       entering={FadeInDown.duration(motion.enterMs)
-        .delay(Math.min(index * 40, 200))
+        .delay(Math.min(index * motion.staggerMs, motion.staggerMaxMs))
         .easing(EASE_OUT)}
       style={style}
     >
@@ -111,7 +111,7 @@ export function ListEnter({ children, index = 0, style }) {
   );
 }
 
-export function Shimmer({ height = 64, width = '100%', radius = 16, style }) {
+export function Shimmer({ height = 64, width = '100%', radius = radii.md, style }) {
   const reduce = useReducedMotion();
   const opacity = useSharedValue(0.45);
 
@@ -155,9 +155,9 @@ export function Shimmer({ height = 64, width = '100%', radius = 16, style }) {
 
 export function ExtrasSkeleton() {
   return (
-    <View style={{ gap: 8, marginBottom: 12 }}>
-      <Shimmer height={20} width="72%" radius={8} />
-      <Shimmer height={72} radius={22} style={{ backgroundColor: colors.blush }} />
+    <View style={{ gap: space.sm, marginBottom: space.md }}>
+      <Shimmer height={20} width="72%" radius={radii.sm} />
+      <Shimmer height={72} radius={radii.lg} style={{ backgroundColor: colors.blush }} />
     </View>
   );
 }
@@ -331,8 +331,8 @@ export function ScreenExit({ children, active }) {
       return;
     }
     if (active) {
-      opacity.set(withTiming(0.55, { duration: 200, easing: EASE_OUT }));
-      scale.set(withTiming(0.98, { duration: 200, easing: EASE_OUT }));
+      opacity.set(withTiming(0.55, { duration: motion.pressMs * 2, easing: EASE_OUT }));
+      scale.set(withTiming(0.98, { duration: motion.pressMs * 2, easing: EASE_OUT }));
     } else {
       opacity.set(1);
       scale.set(1);

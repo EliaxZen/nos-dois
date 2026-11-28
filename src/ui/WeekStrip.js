@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { dayMeta, nextDays } from '../lib/dates';
-import { colors, font, radius, space } from '../theme';
+import { colors, radius, space, type } from '../theme';
 import { useLayout } from './layout';
 import { PressableScale } from './motion';
 
@@ -45,7 +45,12 @@ export default function WeekStrip({ selected, onSelect, marks = [], weather = {}
             ]}
           >
             <Text
-              style={[styles.dow, tiny && styles.dowTiny, active && styles.on]}
+              style={[
+                styles.dow,
+                tiny && styles.dowTiny,
+                day.isToday && !active && styles.todayInk,
+                active && styles.on,
+              ]}
               numberOfLines={1}
               maxFontSizeMultiplier={1.3}
             >
@@ -93,36 +98,37 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingTop: 10,
-    paddingBottom: 8,
+    paddingTop: space.md,
+    paddingBottom: space.sm,
     paddingHorizontal: 2,
   },
   iconSlot: {
     height: 18,
-    marginTop: 4,
+    marginTop: space.xs,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  weekend: { backgroundColor: colors.peach, borderColor: colors.border },
-  today: { borderColor: colors.rose, backgroundColor: colors.card },
-  // roseDark: texto branco 11px sobre rose dá 3.4:1 (falha AA); roseDark 5.2:1
+  weekend: { backgroundColor: colors.soft, borderColor: colors.peach },
+  today: { borderColor: colors.rose, borderWidth: 1.5 },
+  // roseDark: texto branco 11px sobre rose dá 3.4:1 (falha AA); roseDark passa de 5.7:1
   active: {
     backgroundColor: colors.roseDark,
     borderColor: colors.roseDark,
   },
-  dow: { color: colors.muted, fontWeight: '700', fontSize: 11, textTransform: 'lowercase', fontFamily: font },
-  dowTiny: { fontSize: 10 },
-  num: { color: colors.ink, fontWeight: '700', fontSize: 18, marginTop: 2, fontFamily: font },
-  numTiny: { fontSize: 16 },
+  dow: { ...type.caption, fontWeight: '700', textTransform: 'lowercase' },
+  dowTiny: { fontSize: 11 },
+  num: { ...type.numeral, marginTop: 2 },
+  numTiny: { fontSize: 16, lineHeight: 20 },
   tabular: { fontVariant: ['tabular-nums'] },
   on: { color: colors.white },
+  todayInk: { color: colors.roseDark },
   mark: {
-    width: 5,
-    height: 5,
+    width: 6,
+    height: 6,
     borderRadius: 3,
     marginTop: 2,
     backgroundColor: 'transparent',
   },
-  markBusy: { backgroundColor: colors.rose },
+  markBusy: { backgroundColor: colors.roseDark },
   markOn: { backgroundColor: colors.white },
 });

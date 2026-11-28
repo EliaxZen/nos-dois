@@ -22,6 +22,8 @@ export default function NativeSwitchRow({ label, value, onValueChange, hint }) {
         trackColor={{ false: colors.roseLine, true: colors.rose }}
         thumbColor={on ? colors.white : Platform.OS === 'android' ? colors.soft : colors.card}
         ios_backgroundColor={colors.roseLine}
+        // react-native-web ignora thumbColor quando ligado e pinta o polegar de teal Material
+        {...(Platform.OS === 'web' ? { activeThumbColor: colors.white } : null)}
       />
     </View>
   );

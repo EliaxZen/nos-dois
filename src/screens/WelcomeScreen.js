@@ -4,7 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useApp } from '../context/AppContext';
-import { colors, people, radius, space, type } from '../theme';
+import { colors, people, radius, solidOf, space, type } from '../theme';
 import { Screen, useLayout } from '../ui/layout';
 import { FadeIn, PressableScale, ScreenExit } from '../ui/motion';
 import { Avatar, CoupleAvatars } from '../ui/primitives';
@@ -76,8 +76,8 @@ export default function WelcomeScreen() {
                   onPress={() => pick(person.id)}
                 >
                   <Avatar personId={person.id} size={60} />
-                  <Text style={[styles.name, { color: person.color }]}>{person.name}</Text>
-                  <Text style={styles.hint}>este sou eu</Text>
+                  <Text style={[styles.name, { color: solidOf(person.color) }]}>{person.name}</Text>
+                  <Text style={styles.hint}>Sou eu</Text>
                 </PressableScale>
               </FadeIn>
             );
@@ -91,7 +91,7 @@ export default function WelcomeScreen() {
 const styles = StyleSheet.create({
   hero: {
     borderRadius: radius.xl,
-    paddingTop: space.xxl + 8,
+    paddingTop: space.xxl,
     paddingBottom: space.xl,
     paddingHorizontal: space.xl,
     marginTop: space.md,
@@ -103,14 +103,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     minHeight: 220,
   },
-  brand: { ...type.display, marginTop: space.lg, letterSpacing: -0.8 },
-  names: {
-    ...type.titleSm,
-    color: colors.roseDark,
-    marginTop: 6,
-    fontWeight: '600',
-  },
-  sub: { ...type.body, color: colors.ink, opacity: 0.78, marginTop: space.md, maxWidth: 320 },
+  brand: { ...type.display, marginTop: space.lg },
+  names: { ...type.titleSm, color: colors.roseDark, marginTop: space.xs, fontWeight: '600' },
+  sub: { ...type.body, color: colors.muted, marginTop: space.md, maxWidth: 320 },
   ask: { ...type.section, marginTop: space.xxl },
   askHint: { ...type.meta, marginTop: space.xs, marginBottom: space.lg },
   row: { flexDirection: 'row', gap: space.md },
@@ -119,13 +114,13 @@ const styles = StyleSheet.create({
   cardFull: { width: '100%' },
   card: {
     borderRadius: radius.lg,
-    paddingVertical: space.xl + 4,
+    paddingVertical: space.xl,
     alignItems: 'center',
-    borderWidth: 1,
+    borderWidth: 1.5,
     minHeight: 176,
     justifyContent: 'center',
     flex: 1,
   },
   name: { ...type.titleSm, marginTop: space.md },
-  hint: { ...type.meta, marginTop: 4 },
+  hint: { ...type.meta, marginTop: space.xs },
 });

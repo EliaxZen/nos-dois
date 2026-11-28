@@ -57,10 +57,11 @@ export default function InfoScreen() {
           'Lembretes',
           'Avisos no Android',
           'Ajustes',
-        ].map((item) => (
-          <Text key={item} style={styles.tocItem}>
-            {item}
-          </Text>
+        ].map((item, index) => (
+          <View key={item} style={styles.tocRow}>
+            <Text style={styles.tocNum}>{index + 1}</Text>
+            <Text style={styles.tocItem}>{item}</Text>
+          </View>
         ))}
       </View>
 
@@ -153,28 +154,28 @@ const styles = StyleSheet.create({
     marginTop: space.xl,
     marginBottom: space.md,
     padding: space.lg,
-    backgroundColor: colors.soft,
-    borderRadius: radius.md,
-    borderWidth: 1,
+    backgroundColor: colors.card,
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
-    gap: 6,
+    gap: space.sm,
   },
-  tocLabel: { ...type.caption, color: colors.roseDark, marginBottom: space.xs },
-  tocItem: { ...type.label, color: colors.ink },
+  tocLabel: { ...type.label, color: colors.roseDark, marginBottom: space.xs },
+  tocRow: { flexDirection: 'row', alignItems: 'baseline', gap: space.md },
+  tocNum: { ...type.caption, color: colors.muted, width: 16, fontVariant: ['tabular-nums'] },
+  tocItem: { ...type.body, flex: 1 },
   chapter: {
     marginTop: space.xxl,
     paddingBottom: space.md,
   },
-  chapterTitle: { ...type.section, marginBottom: space.md },
+  chapterTitle: { ...type.titleSm, marginBottom: space.md },
   lead: { ...type.body, marginBottom: space.md },
   p: { ...type.bodyMuted, marginBottom: space.md },
   note: {
     backgroundColor: colors.blush,
-    borderRadius: radius.sm,
-    padding: space.md,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderRadius: radius.md,
+    padding: space.lg,
   },
-  noteText: { ...type.meta, color: colors.ink, lineHeight: 20 },
+  noteText: { ...type.meta, color: colors.ink },
   foot: { ...type.meta, marginTop: space.xxl, marginBottom: space.lg },
 });

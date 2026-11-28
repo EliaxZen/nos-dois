@@ -92,7 +92,8 @@ export function Screen({ children, scroll = false, style }) {
     <View
       style={[
         styles.frame,
-        { width: frameW, maxWidth: frameW, paddingHorizontal: layout.pad },
+        // largura do container (não da janela): no sheet do web o corpo é mais estreito que a tela
+        { maxWidth: frameW, paddingHorizontal: layout.pad },
         shell && styles.phoneShell,
         !scroll && { flex: 1 },
         style,
@@ -176,7 +177,7 @@ const styles = StyleSheet.create({
     width: '100%',
     minWidth: 0,
     maxWidth: '100%',
-    alignSelf: 'stretch',
+    alignSelf: 'center',
     overflow: 'hidden',
   },
   phoneShell: {

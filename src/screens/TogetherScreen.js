@@ -22,9 +22,9 @@ import ThemedTextInput from '../ui/ThemedTextInput';
 import { Button, Chip, ChipRow, SettingBlock } from '../ui/primitives';
 import { softAlert, softConfirm } from '../ui/softDialogBus';
 
-function Section({ title, text, children }) {
+function Section({ icon = 'heart-outline', title, text, children }) {
   return (
-    <SettingBlock icon="heart-outline" title={title} text={text}>
+    <SettingBlock icon={icon} title={title} text={text}>
       {children}
     </SettingBlock>
   );
@@ -226,10 +226,11 @@ export default function TogetherScreen() {
 
   return (
     <Screen scroll>
-      <Text style={styles.lead}>Listas, datas, cápsulas e mais — tudo no mesmo cantinho.</Text>
+      <Text style={styles.lead}>Listas, datas, cápsulas e mais, tudo no mesmo cantinho.</Text>
 
       <Section
-        title="Countdown"
+        icon="hourglass-outline"
+        title="Contagem regressiva"
         text={
           milestone
             ? until === 0
@@ -237,11 +238,12 @@ export default function TogetherScreen() {
               : until > 0
                 ? `${until === 1 ? 'Falta 1 dia' : `Faltam ${until} dias`} · ${milestone.title}`
                 : `${milestone.title} · ${formatLong(milestone.date)}`
-            : 'Marca uma data sagrada embaixo.'
+            : 'Marca uma data importante dos dois: aniversário, viagem, reencontro.'
         }
       >
         <ThemedTextInput
-          style={styles.input}
+          variant="field"
+          style={styles.inputGap}
           placeholder="Ex.: Nosso aniversário"
           accessibilityLabel="Nome da data"
           value={mileTitle}
@@ -249,7 +251,8 @@ export default function TogetherScreen() {
           placeholderTextColor={colors.muted}
         />
         <ThemedTextInput
-          style={styles.input}
+          variant="field"
+          style={styles.inputGap}
           placeholder="AAAA-MM-DD"
           accessibilityLabel="Data, no formato ano, mês e dia"
           value={mileDate}
@@ -259,7 +262,7 @@ export default function TogetherScreen() {
           keyboardType="numbers-and-punctuation"
           maxLength={10}
         />
-        <Button label="Guardar data" icon="calendar-outline" onPress={saveMilestone} />
+        <Button style={styles.btnGap} label="Guardar data" icon="calendar-outline" onPress={saveMilestone} />
         {(bag.milestones || []).some((m) => m && !m.deleted) ? (
           <Text style={styles.meta}>{Platform.OS === 'web' ? 'Clique' : 'Toque'} numa data pra tirar.</Text>
         ) : null}
@@ -276,7 +279,7 @@ export default function TogetherScreen() {
           ))}
       </Section>
 
-      <Section title="Estamos livres?" text="Próximos dias sem plano dos dois.">
+      <Section icon="sunny-outline" title="Estamos livres?" text="Próximos dias sem plano dos dois. Toque num dia para combinar.">
         <ChipRow>
           {freeDays.length ? (
             freeDays.map((iso) => (
@@ -288,7 +291,11 @@ export default function TogetherScreen() {
         </ChipRow>
       </Section>
 
-      <Section title={`Date night · meta ${bag.dateNight?.perWeek || 1}x/semana`} text="Quantos programas juntos por semana?">
+      <Section
+        icon="wine-outline"
+        title={`Date night · meta ${bag.dateNight?.perWeek || 1}x/semana`}
+        text="Quantos programas juntos por semana?"
+      >
         <ChipRow>
           {[1, 2, 3].map((n) => (
             <Chip
@@ -302,13 +309,14 @@ export default function TogetherScreen() {
         </ChipRow>
       </Section>
 
-      <Section title="Pergunta do dia" text={qText}>
+      <Section icon="chatbubble-ellipses-outline" title="Pergunta do dia" text={qText}>
         {myAnswer ? (
           <Text style={styles.meta}>Você: {myAnswer.text}</Text>
         ) : (
           <View>
             <ThemedTextInput
-              style={styles.input}
+              variant="field"
+          style={styles.inputGap}
               placeholder="Sua resposta…"
               accessibilityLabel="Sua resposta da pergunta do dia"
               value={answerDraft}
@@ -316,6 +324,7 @@ export default function TogetherScreen() {
               placeholderTextColor={colors.muted}
             />
             <Button
+              style={styles.btnGap}
               label="Responder"
               onPress={async () => {
                 if (await answerDaily(answerDraft)) setAnswerDraft('');
@@ -332,9 +341,10 @@ export default function TogetherScreen() {
         ) : null}
       </Section>
 
-      <Section title="Listas a dois" text="Mercado, filmes, afazeres…">
+      <Section icon="list-outline" title="Listas a dois" text="Mercado, filmes, afazeres…">
         <ThemedTextInput
-          style={styles.input}
+          variant="field"
+          style={styles.inputGap}
           placeholder="Nome da lista"
           accessibilityLabel="Nome da lista nova"
           value={listName}
@@ -342,6 +352,7 @@ export default function TogetherScreen() {
           placeholderTextColor={colors.muted}
         />
         <Button
+          style={styles.btnGap}
           label="Nova lista"
           icon="list-outline"
           variant="outline"
@@ -355,7 +366,8 @@ export default function TogetherScreen() {
           }}
         />
         <ThemedTextInput
-          style={styles.input}
+          variant="field"
+          style={styles.inputGap}
           placeholder="Item pra marcar na lista…"
           accessibilityLabel="Item novo pra lista"
           value={itemDraft}
@@ -375,7 +387,9 @@ export default function TogetherScreen() {
               />
             ))}
             <Button
-              label="＋ item nesta lista"
+              style={styles.btnGap}
+              label="Adicionar item nesta lista"
+              icon="add"
               variant="outline"
               onPress={async () => {
                 const text = itemDraft.trim();
@@ -391,16 +405,17 @@ export default function TogetherScreen() {
         ))}
       </Section>
 
-      <Section title="Wishlist" text="Desejos e lugares — o outro vê (sem segredo por enquanto).">
+      <Section icon="star-outline" title="Desejos" text="Lugares e coisas que vocês querem viver. O outro vê tudo aqui.">
         <ThemedTextInput
-          style={styles.input}
+          variant="field"
+          style={styles.inputGap}
           placeholder="Ex.: jantar no italiano"
           accessibilityLabel="Desejo novo"
           value={wishDraft}
           onChangeText={setWishDraft}
           placeholderTextColor={colors.muted}
         />
-        <Button label="Adicionar desejo" icon="star-outline" variant="outline" onPress={addWish} />
+        <Button style={styles.btnGap} label="Adicionar desejo" icon="star-outline" variant="outline" onPress={addWish} />
         {(bag.wishlist || []).map((item) => (
           <Chip
             key={item.id}
@@ -419,10 +434,11 @@ export default function TogetherScreen() {
         ))}
       </Section>
 
-      <Section title="Match de ideias" text="Curtiu a mesma ideia? Vira plano.">
+      <Section icon="heart-circle-outline" title="Ideias que os dois curtiram" text="Quando os dois curtem a ideia do dia na Home, ela aparece aqui.">
         {matches.length ? (
           matches.map((key) => (
             <Button
+              style={styles.btnGap}
               key={key}
               label={`Combinar: ${key}`}
               variant="outline"
@@ -430,13 +446,14 @@ export default function TogetherScreen() {
             />
           ))
         ) : (
-          <Text style={styles.meta}>Curtam ideias na Home — o match aparece aqui.</Text>
+          <Text style={styles.meta}>Nenhuma ainda. Curtam a ideia do dia na Home.</Text>
         )}
       </Section>
 
-      <Section title="Cápsula do tempo" text="Bilhete que só abre num dia.">
+      <Section icon="mail-outline" title="Cápsula do tempo" text="Um bilhete que o outro só lê na data marcada.">
         <ThemedTextInput
-          style={[styles.input, styles.area]}
+          variant="field"
+          style={styles.inputGap}
           placeholder="Pro futuro…"
           accessibilityLabel="Bilhete da cápsula"
           value={capsuleDraft}
@@ -445,7 +462,8 @@ export default function TogetherScreen() {
           placeholderTextColor={colors.muted}
         />
         <ThemedTextInput
-          style={styles.input}
+          variant="field"
+          style={styles.inputGap}
           placeholder="Abrir em AAAA-MM-DD"
           accessibilityLabel="Data de abrir a cápsula, no formato ano, mês e dia"
           value={capsuleDate}
@@ -455,7 +473,7 @@ export default function TogetherScreen() {
           autoCapitalize="none"
           placeholderTextColor={colors.muted}
         />
-        <Button label="Lacrar cápsula" icon="mail-outline" onPress={addCapsule} />
+        <Button style={styles.btnGap} label="Lacrar cápsula" icon="mail-outline" onPress={addCapsule} />
         {(bag.capsules || []).map((cap) => {
           const unlocked = String(cap.unlockDate) <= today;
           return (
@@ -471,7 +489,7 @@ export default function TogetherScreen() {
         })}
       </Section>
 
-      <Section title="Histórico do mês" text="O que já vivemos neste mês.">
+      <Section icon="time-outline" title="Histórico do mês" text="O que vocês já viveram neste mês.">
         {pastMonth.length ? (
           pastMonth.map((item) => (
             <Text key={item.id || item.occurrenceKey} style={styles.meta}>
@@ -483,7 +501,7 @@ export default function TogetherScreen() {
         )}
       </Section>
 
-      <Section title="Tema da estação" text={`Agora: ${season.label}`}>
+      <Section icon="color-palette-outline" title="Tema da estação" text={`Agora: ${season.label}`}>
         <ChipRow>
           {['auto', 'summer', 'autumn', 'winter', 'spring', 'anniversary'].map((key) => (
             <Chip
@@ -499,12 +517,15 @@ export default function TogetherScreen() {
         </ChipRow>
       </Section>
 
-      <Section title="Exportar agenda" text="Gera um .ics pra backup ou outro calendário.">
-        <Button label="Compartilhar .ics" icon="download-outline" variant="outline" onPress={exportIcs} />
+      <Section icon="download-outline" title="Exportar agenda" text="Gera um arquivo .ics pra backup ou para outro calendário.">
+        <Button style={styles.btnGap} label="Compartilhar .ics" icon="download-outline" variant="outline" onPress={exportIcs} />
       </Section>
 
+      <View style={{ height: space.lg }} />
       <Button
+        style={styles.btnGap}
         label="Limpar listas concluídas"
+        icon="checkmark-done-outline"
         variant="outline"
         onPress={async () => {
           const ok = await softConfirm('Limpar itens feitos?', 'Só tira o que já está marcado.', {
@@ -527,20 +548,9 @@ export default function TogetherScreen() {
 }
 
 const styles = StyleSheet.create({
-  lead: { ...type.body, color: colors.muted, marginBottom: space.lg },
-  input: {
-    marginTop: space.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.soft,
-    borderRadius: radius.sm,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontFamily: type.body.fontFamily,
-    color: colors.ink,
-    fontSize: 16,
-  },
-  area: { minHeight: 88, textAlignVertical: 'top' },
+  lead: { ...type.bodyMuted, marginTop: space.sm, marginBottom: space.xs },
+  inputGap: { marginTop: space.md },
+  btnGap: { marginTop: space.md },
   meta: { ...type.meta, marginTop: space.sm },
   reveal: { ...type.body, marginTop: space.sm, color: colors.roseDark, fontWeight: '600' },
   card: {
@@ -548,8 +558,6 @@ const styles = StyleSheet.create({
     padding: space.md,
     borderRadius: radius.md,
     backgroundColor: colors.soft,
-    borderWidth: 1,
-    borderColor: colors.border,
     gap: space.sm,
   },
   cardTitle: { ...type.label, color: colors.ink },

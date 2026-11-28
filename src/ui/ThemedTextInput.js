@@ -1,17 +1,65 @@
-import React from 'react';
-import { TextInput } from 'react-native';
-import { colors } from '../theme';
+import React, { useState } from 'react';
+import { StyleSheet, TextInput } from 'react-native';
+import { colors, radius, space, type } from '../theme';
 
-/** TextInput cream/rose — não herda azul/escuro do modo noturno. */
-export default function ThemedTextInput({ style, placeholderTextColor, ...rest }) {
+/**
+ * TextInput cream/rose — não herda azul/escuro do modo noturno.
+ * `variant="field"`: campo padrão do app (fundo soft, borda que acende no foco).
+ * `variant="code"`: código do casal, grande e centralizado. `invalid`: borda de erro.
+ * Sem variant: só cores — compatível com quem já passa o próprio `style`.
+ */
+export default function ThemedTextInput({ style, placeholderTextColor, variant, invalid, onFocus, onBlur, ...rest }) {
+  const [focused, setFocused] = useState(false);
+  const boxed = variant === 'field' || variant === 'code';
   return (
     <TextInput
       placeholderTextColor={placeholderTextColor || colors.muted}
       underlineColorAndroid="transparent"
       selectionColor={colors.rose}
-      cursorColor={colors.rose}
-      style={[{ color: colors.ink }, style]}
+      cursorColor={colors.roseDark}
+      onFocus={(event) => {
+        setFocused(true);
+        if (onFocus) onFocus(event);
+      }}
+      onBlur={(event) => {
+        setFocused(false);
+        if (onBlur) onBlur(event);
+      }}
+      style={[
+        { color: colors.ink },
+        boxed && styles.field,
+        variant === 'code' && styles.code,
+        rest.multiline && boxed && styles.area,
+        boxed && focused && styles.focused,
+        invalid && styles.invalid,
+        style,
+      ]}
       {...rest}
     />
   );
 }
+
+const styles = StyleSheet.create({
+  field: {
+    ...type.body,
+    backgroundColor: colors.soft,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
+    minHeight: 50,
+  },
+  code: {
+    ...type.code,
+    fontSize: 24,
+    lineHeight: 30,
+    letterSpacing: 4,
+    textAlign: 'center',
+    minHeight: 60,
+    borderRadius: radius.md,
+  },
+  area: { minHeight: 96, textAlignVertical: 'top' },
+  focused: { borderColor: colors.rose, backgroundColor: colors.card },
+  invalid: { borderColor: colors.danger },
+});

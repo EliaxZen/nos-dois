@@ -15,7 +15,7 @@ import { FadeIn, HeartLoader } from '../ui/motion';
 import NativePicker from '../ui/NativePicker';
 import NativeSwitchRow from '../ui/NativeSwitchRow';
 import ThemedTextInput from '../ui/ThemedTextInput';
-import { Avatar, Button, Chip, ChipRow, CoupleAvatars, SettingBlock } from '../ui/primitives';
+import { ActionRow, Avatar, Chip, ChipRow, CoupleAvatars, Group, SettingBlock } from '../ui/primitives';
 import { softAlert, softConfirm, softDialog } from '../ui/softDialogBus';
 
 function formatCep(value) {
@@ -174,21 +174,26 @@ export default function SettingsScreen() {
         <Text style={styles.codeHint}>{synced ? 'Sincronizado agora' : 'Sem internet agora'} · não expira</Text>
         {presenceLabel ? <Text style={styles.presenceHint}>{presenceLabel}</Text> : null}
       </View>
-      <View style={styles.actionStack}>
-        <Button label={copied ? 'Código copiado' : 'Copiar código'} icon={copied ? 'checkmark' : 'copy-outline'} variant="outline" onPress={copy} />
-        <Button label="Mandar código" icon="share-outline" variant="outline" onPress={shareCode} />
-        <Button
-          label={syncing ? 'juntando as agendas…' : 'Sincronizar agora'}
+      <Group style={styles.groupGap}>
+        <ActionRow
+          icon={copied ? 'checkmark' : 'copy-outline'}
+          label={copied ? 'Código copiado' : 'Copiar código'}
+          chevron={false}
+          onPress={copy}
+        />
+        <ActionRow icon="share-outline" label="Mandar código" onPress={shareCode} />
+        <ActionRow
           icon="sync-outline"
-          variant="outline"
+          label={syncing ? 'juntando as agendas…' : 'Sincronizar agora'}
           loading={syncing}
+          chevron={false}
           onPress={resync}
         />
-        <Button
-          label={nudging ? 'mandando o toque…' : `Dar um toque ${other.id === 'elias' ? 'no' : 'na'} ${other.name}`}
+        <ActionRow
           icon="heart-outline"
-          variant="outline"
+          label={nudging ? 'mandando o toque…' : `Dar um toque ${other.id === 'elias' ? 'no' : 'na'} ${other.name}`}
           loading={nudging}
+          chevron={false}
           onPress={async () => {
             if (nudging) return;
             setNudging(true);
@@ -207,11 +212,15 @@ export default function SettingsScreen() {
             }
           }}
         />
-        <Button
-          label={testingNotif ? 'tocando avisos…' : 'Tocar lembretes neste celular'}
+      </Group>
+
+      <GroupLabel>Avisos neste celular</GroupLabel>
+      <Group>
+        <ActionRow
           icon="notifications-outline"
-          variant="outline"
+          label={testingNotif ? 'tocando avisos…' : 'Tocar lembretes neste celular'}
           loading={testingNotif}
+          chevron={false}
           onPress={async () => {
             if (testingNotif) return;
             setTestingNotif(true);
@@ -234,10 +243,9 @@ export default function SettingsScreen() {
           }}
         />
         {!notifyOk ? (
-          <Button
-            label="Liberar avisos neste celular"
+          <ActionRow
             icon="notifications-circle-outline"
-            variant="outline"
+            label="Liberar avisos neste celular"
             onPress={async () => {
               let ok = false;
               try {
@@ -257,31 +265,7 @@ export default function SettingsScreen() {
             }}
           />
         ) : null}
-        <Button
-          label={checkingOta ? 'procurando carinho novo…' : 'Buscar atualização'}
-          icon="cloud-download-outline"
-          variant="outline"
-          loading={checkingOta}
-          onPress={async () => {
-            if (checkingOta) return;
-            setCheckingOta(true);
-            try {
-              await checkForOtaUpdate({ force: true });
-            } catch (_error) {
-              await softAlert('Não achou atualização', 'Confere a internet e tenta de novo daqui a pouco.');
-            } finally {
-              setCheckingOta(false);
-            }
-          }}
-        />
-        <Button
-          label={resetting ? 'trocando o código…' : 'Gerar novo código'}
-          icon="refresh-outline"
-          variant="outline"
-          loading={resetting}
-          onPress={resetCode}
-        />
-      </View>
+      </Group>
       {notifyLine ? (
         <Text style={[styles.notifyStatus, !notifyOk && styles.notifyStatusWarn]}>{notifyLine}</Text>
       ) : null}
@@ -302,7 +286,9 @@ export default function SettingsScreen() {
           placeholder="CEP, ex. 01310-100"
           keyboardType="number-pad"
           maxLength={9}
-          style={styles.input}
+          variant="field"
+          style={styles.inputGap}
+          accessibilityLabel="CEP"
         />
         <ChipRow style={styles.cepActions}>
           <Chip
@@ -452,22 +438,42 @@ export default function SettingsScreen() {
         title="Como funciona"
         text="O código não expira. O que um coloca, o outro vê em alguns segundos. Lembrete fica neste celular."
       />
-      <View style={styles.actionStack}>
-        <Button
-          label="Abrir o guia do app"
-          icon="information-circle-outline"
-          variant="outline"
-          onPress={() => openInfo()}
+      <Group style={styles.groupGap}>
+        <ActionRow icon="information-circle-outline" label="Abrir o guia do app" onPress={() => openInfo()} />
+        <ActionRow
+          icon="cloud-download-outline"
+          label={checkingOta ? 'procurando carinho novo…' : 'Buscar atualização'}
+          loading={checkingOta}
+          chevron={false}
+          onPress={async () => {
+            if (checkingOta) return;
+            setCheckingOta(true);
+            try {
+              await checkForOtaUpdate({ force: true });
+            } catch (_error) {
+              await softAlert('Não achou atualização', 'Confere a internet e tenta de novo daqui a pouco.');
+            } finally {
+              setCheckingOta(false);
+            }
+          }}
         />
-        <Button
+        <ActionRow
+          icon="refresh-outline"
+          label={resetting ? 'trocando o código…' : 'Gerar novo código'}
+          loading={resetting}
+          chevron={false}
+          onPress={resetCode}
+        />
+        <ActionRow
+          icon="swap-horizontal-outline"
           label={`Passar este celular para ${other.name}`}
-          variant="outline"
+          chevron={false}
           onPress={() => {
             chooseWho(who === 'elias' ? 'erica' : 'elias').catch(() => {});
           }}
         />
-        <Button label="Sair do espaço" variant="ghost" onPress={leave} />
-      </View>
+        <ActionRow icon="exit-outline" label="Sair do espaço" tone="danger" onPress={leave} />
+      </Group>
     </Screen>
   );
 }
@@ -480,17 +486,25 @@ const styles = StyleSheet.create({
     marginTop: space.lg,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: space.md,
+    alignSelf: 'flex-start',
+    backgroundColor: colors.card,
+    borderRadius: radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+    paddingVertical: space.xs,
+    paddingLeft: space.xs,
+    paddingRight: space.lg,
   },
-  whoText: { ...type.label, flex: 1, minWidth: 0 },
+  whoText: { ...type.label, flexShrink: 1, minWidth: 0 },
   groupLabel: {
-    ...type.caption,
+    ...type.label,
     color: colors.muted,
     marginTop: space.xxl,
     marginBottom: space.sm,
-    textTransform: 'none',
-    letterSpacing: 0,
+    marginLeft: space.xs,
   },
+  groupGap: { marginTop: space.md },
   codeBox: {
     backgroundColor: colors.teal,
     borderRadius: radius.xl,
@@ -498,33 +512,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     alignItems: 'center',
   },
-  code: { ...type.display, color: colors.white, letterSpacing: 3, textAlign: 'center' },
+  code: { ...type.code, color: colors.white, textAlign: 'center' },
   codeCompact: { fontSize: 30, lineHeight: 36, letterSpacing: 2 },
-  codeHint: { ...type.meta, marginTop: space.sm, color: 'rgba(255,255,255,0.82)', textAlign: 'center' },
-  presenceHint: { ...type.meta, marginTop: 4, color: colors.peach, fontWeight: '600', textAlign: 'center' },
-  notifyStatus: { ...type.meta, marginTop: space.sm, color: colors.teal, textAlign: 'center', fontWeight: '600' },
+  codeHint: { ...type.meta, marginTop: space.sm, color: colors.okSoft, textAlign: 'center' },
+  presenceHint: { ...type.meta, marginTop: space.xs, color: colors.peach, fontWeight: '600', textAlign: 'center' },
+  notifyStatus: { ...type.meta, marginTop: space.sm, marginLeft: space.xs, color: colors.teal, fontWeight: '600' },
   notifyStatusWarn: { color: colors.warnInk },
-  actionStack: { marginTop: space.md, gap: 0 },
   chips: { marginTop: space.md },
   switchBlock: {
     marginTop: space.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
   },
-  hourLabel: { ...type.caption, marginTop: space.lg, marginBottom: space.xs },
+  hourLabel: { ...type.label, marginTop: space.lg, marginBottom: space.xs },
   cepActions: { marginTop: space.sm },
   locatingRow: { marginTop: space.md, flexDirection: 'row', alignItems: 'center', gap: space.sm },
   locatingText: { ...type.meta, flex: 1, flexShrink: 1 },
-  input: {
-    marginTop: space.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.soft,
-    borderRadius: radius.sm,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontFamily: type.body.fontFamily,
-    color: colors.ink,
-    fontSize: 16,
-  },
+  inputGap: { marginTop: space.md },
 });

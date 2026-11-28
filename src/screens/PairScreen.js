@@ -65,7 +65,7 @@ export default function PairScreen() {
             >
               {sharedCode}
             </Text>
-            <Text style={styles.codeHint}>três + hífen + três</Text>
+            <Text style={styles.codeHint}>Não expira · vale para os dois celulares</Text>
           </View>
         </FadeIn>
 
@@ -147,7 +147,9 @@ export default function PairScreen() {
             autoCorrect={false}
             accessibilityLabel="Código do casal"
             accessibilityHint="Seis caracteres no formato ABC hífen DEF"
-            style={[styles.input, compact && styles.inputCompact, error ? styles.inputError : null]}
+            variant="code"
+            invalid={!!error}
+            style={compact ? styles.inputCompact : null}
             maxLength={8}
             returnKeyType="done"
             onSubmitEditing={() => {
@@ -196,7 +198,7 @@ export default function PairScreen() {
 const styles = StyleSheet.create({
   top: { paddingTop: space.xxl, paddingBottom: space.xl },
   shareTop: { paddingTop: space.xxl, paddingBottom: space.lg },
-  hello: { ...type.meta, color: colors.roseDark, fontWeight: '600', marginTop: space.md },
+  hello: { ...type.label, color: colors.roseDark, marginTop: space.lg },
   title: { ...type.title, marginTop: space.sm },
   sub: { ...type.bodyMuted, marginTop: space.sm, maxWidth: 360 },
   codeBox: {
@@ -206,34 +208,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     alignItems: 'center',
   },
-  code: { ...type.display, color: colors.white, letterSpacing: 4, textAlign: 'center' },
+  code: { ...type.code, color: colors.white, textAlign: 'center' },
   codeCompact: { fontSize: 30, lineHeight: 36, letterSpacing: 2 },
   codeHint: { ...type.meta, marginTop: space.sm, color: colors.okSoft, textAlign: 'center' },
   joinCard: {
     marginTop: space.xl,
     backgroundColor: colors.card,
     borderRadius: radius.lg,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
     padding: space.lg,
   },
   joinTitle: { ...type.section },
   joinHint: { ...type.meta, marginTop: space.xs, marginBottom: space.md },
-  input: {
-    backgroundColor: colors.soft,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    paddingHorizontal: space.lg,
-    minHeight: 56,
-    fontSize: 22,
-    letterSpacing: 4,
-    color: colors.ink,
-    fontWeight: '700',
-    fontFamily: type.body.fontFamily,
-    textAlign: 'center',
-  },
   inputCompact: { fontSize: 20, letterSpacing: 3 },
-  inputError: { borderColor: colors.danger },
-  error: { ...type.meta, marginTop: space.md, color: colors.danger, fontWeight: '600' },
+  error: { ...type.label, marginTop: space.md, color: colors.danger },
 });

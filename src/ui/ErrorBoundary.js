@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, font } from '../theme';
+import { colors, radius, space, type } from '../theme';
 
 export default class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -24,7 +24,7 @@ export default class ErrorBoundary extends React.Component {
         <Text style={styles.title} accessibilityRole="header">
           Algo travou
         </Text>
-        <Text style={styles.text}>A agenda não some. É só tentar de novo.</Text>
+        <Text style={styles.text}>Seus planos continuam guardados. Tente abrir a tela de novo.</Text>
         <Pressable
           style={styles.btn}
           accessibilityRole="button"
@@ -44,17 +44,17 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 24,
+    padding: space.xl,
   },
-  title: { fontSize: 24, fontWeight: '700', color: colors.ink, fontFamily: font },
-  text: { marginTop: 8, color: colors.muted, textAlign: 'center', fontFamily: font, lineHeight: 22 },
+  title: { ...type.titleSm, textAlign: 'center' },
+  text: { ...type.bodyMuted, marginTop: space.sm, textAlign: 'center', maxWidth: 320 },
   btn: {
-    marginTop: 18,
+    marginTop: space.xl,
     backgroundColor: colors.roseDark,
-    borderRadius: 14,
-    paddingHorizontal: 18,
-    minHeight: 48,
+    borderRadius: radius.md,
+    paddingHorizontal: space.xl,
+    minHeight: 52,
     justifyContent: 'center',
   },
-  btnText: { color: colors.white, fontWeight: '700', fontFamily: font },
+  btnText: { ...type.button, color: colors.white },
 });

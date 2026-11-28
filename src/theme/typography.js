@@ -76,4 +76,39 @@ export const type = {
     fontWeight: '600',
     color: colors.muted,
   },
+  /** Texto de botão — 16 bold, sem quebrar o alvo de 48dp */
+  button: {
+    fontFamily: font,
+    fontSize: 16,
+    lineHeight: 20,
+    fontWeight: '700',
+    color: colors.ink,
+  },
+  /** Chips e pills — 13 em vez de 12: legível no Android sem escalar o layout */
+  chip: {
+    fontFamily: font,
+    fontSize: 13,
+    lineHeight: 17,
+    fontWeight: '600',
+    color: colors.ink,
+  },
+  /** Números de calendário (faixa de dias) */
+  numeral: {
+    fontFamily: font,
+    fontSize: 18,
+    lineHeight: 22,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+    color: colors.ink,
+  },
+  /** Código do casal (ABC-DEF) — grande, espaçado, tabular */
+  code: {
+    fontFamily: font,
+    fontSize: 34,
+    lineHeight: 40,
+    fontWeight: '700',
+    letterSpacing: 4,
+    fontVariant: ['tabular-nums'],
+    color: colors.ink,
+  },
 };

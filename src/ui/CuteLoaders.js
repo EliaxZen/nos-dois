@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, {
+  cancelAnimation,
   Easing,
   useAnimatedStyle,
   useReducedMotion,
@@ -17,7 +18,8 @@ const EASE = Easing.out(Easing.cubic);
 
 const TONES = {
   blush: { bg: colors.blush, ink: colors.roseDark, icon: colors.rose },
-  mist: { bg: colors.mist, ink: colors.lilac, icon: colors.lilac },
+  // lilac puro em 13px sobre mist dá ~3:1 — texto usa lilacDark
+  mist: { bg: colors.mist, ink: colors.lilacDark, icon: colors.lilac },
   soft: { bg: colors.soft, ink: colors.teal, icon: colors.teal },
   peach: { bg: colors.peach, ink: colors.warnInk, icon: colors.gold },
   alert: { bg: colors.alertSoft, ink: colors.roseDark, icon: colors.roseDark },
@@ -52,7 +54,11 @@ function Dots() {
     pulse(a, 0);
     pulse(b, 140);
     pulse(c, 280);
-    return undefined;
+    return () => {
+      cancelAnimation(a);
+      cancelAnimation(b);
+      cancelAnimation(c);
+    };
   }, [a, b, c, reduce]);
 
   const sa = useAnimatedStyle(() => ({ opacity: a.get() }));
@@ -94,27 +100,27 @@ export function CuteWait({ icon, label, tone = 'soft', compact = false }) {
 }
 
 export function QuoteLoader() {
-  return <CuteWait icon="heart-outline" label="Escolhendo um carinho pra vocês…" tone="blush" compact />;
+  return <CuteWait icon="heart-outline" label="Buscando a frase do dia…" tone="blush" compact />;
 }
 
 export function WeatherLoader() {
-  return <CuteWait icon="partly-sunny-outline" label="Olhando o céuzinho da cidade…" tone="mist" />;
+  return <CuteWait icon="partly-sunny-outline" label="Buscando a previsão do tempo…" tone="mist" />;
 }
 
 export function MetaLoader() {
-  return <CuteWait icon="sunny-outline" label="Sol e arzinho chegando…" tone="soft" compact />;
+  return <CuteWait icon="sunny-outline" label="Buscando sol e qualidade do ar…" tone="soft" compact />;
 }
 
 export function AlertLoader() {
-  return <CuteWait icon="rainy-outline" label="Conferindo se o céu está bravo…" tone="alert" />;
+  return <CuteWait icon="rainy-outline" label="Conferindo alertas de chuva e tempestade…" tone="alert" />;
 }
 
 export function BridgeLoader() {
-  return <CuteWait icon="calendar-outline" label="Vendo se tem ponte no calendário…" tone="peach" compact />;
+  return <CuteWait icon="calendar-outline" label="Conferindo feriados e pontes…" tone="peach" compact />;
 }
 
 export function IdeaLoader() {
-  return <CuteWait icon="gift-outline" label="Pensando um planinho gostoso…" tone="blush" />;
+  return <CuteWait icon="gift-outline" label="Pensando numa ideia de programa…" tone="blush" />;
 }
 
 const styles = StyleSheet.create({
@@ -129,6 +135,7 @@ const styles = StyleSheet.create({
   },
   wrapCompact: {
     paddingVertical: space.sm,
+    gap: space.md,
     marginBottom: space.xs,
   },
   iconBubble: {

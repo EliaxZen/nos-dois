@@ -1,4 +1,4 @@
-export { colors } from './colors';
+export { colors, solidOf } from './colors';
 export { font, type } from './typography';
 export { space, radius } from './spacing';
 export { shadow } from './shadows';

@@ -267,7 +267,7 @@ export default function EventFormScreen() {
         <Text style={styles.lead}>
           {existing
             ? 'O que muda aqui aparece nos dois celulares quando a sincronização rodar.'
-            : 'Escolhe um atalho ou escreve do jeito de vocês.'}
+            : 'Escolhe um atalho ou escreve do jeito de vocês. Só o título é obrigatório.'}
         </Text>
         {!synced ? (
           <Text style={styles.offlineBanner} accessibilityLiveRegion="polite">
@@ -294,7 +294,9 @@ export default function EventFormScreen() {
           onChangeText={(value) => set('title', value.slice(0, TITLE_MAX))}
           placeholder="Ex.: domingo juntos, pizza e filme"
           placeholderTextColor={colors.muted}
-          style={[styles.input, { marginTop: space.md }, errors.title ? styles.inputError : null]}
+          variant="field"
+          invalid={!!errors.title}
+          style={{ marginTop: space.md }}
           maxLength={TITLE_MAX}
           accessibilityLabel="Título do plano"
         />
@@ -325,20 +327,20 @@ export default function EventFormScreen() {
               if (day && day.dateString) set('date', day.dateString);
             }}
             markedDates={{
-              [form.date]: { selected: true, selectedColor: colors.rose },
+              [form.date]: { selected: true, selectedColor: colors.roseDark },
             }}
             theme={{
               backgroundColor: colors.card,
               calendarBackground: colors.card,
-              selectedDayBackgroundColor: colors.rose,
+              selectedDayBackgroundColor: colors.roseDark,
               selectedDayTextColor: colors.white,
-              todayTextColor: colors.rose,
+              todayTextColor: colors.roseDark,
               arrowColor: colors.roseDark,
               monthTextColor: colors.ink,
               textSectionTitleColor: colors.muted,
               dayTextColor: colors.ink,
               textDisabledColor: colors.border,
-              dotColor: colors.rose,
+              dotColor: colors.roseDark,
               selectedDotColor: colors.white,
               indicatorColor: colors.rose,
               textDayFontSize: compact ? 14 : 16,
@@ -356,7 +358,8 @@ export default function EventFormScreen() {
           placeholder="20:00"
           placeholderTextColor={colors.muted}
           keyboardType="numbers-and-punctuation"
-          style={[styles.input, errors.time ? styles.inputError : null]}
+          variant="field"
+          invalid={!!errors.time}
           maxLength={5}
           accessibilityLabel="Hora do plano"
           accessibilityHint="Formato 24 horas, por exemplo 20 dois pontos 00"
@@ -430,7 +433,8 @@ export default function EventFormScreen() {
           onChangeText={(value) => set('notes', value.slice(0, NOTES_MAX))}
           placeholder="Levar pijama, pedir pizza…"
           placeholderTextColor={colors.muted}
-          style={[styles.input, styles.area, errors.notes ? styles.inputError : null]}
+          variant="field"
+          invalid={!!errors.notes}
           multiline
           maxLength={NOTES_MAX}
           accessibilityLabel="Nota do plano"
@@ -446,7 +450,7 @@ export default function EventFormScreen() {
           onChangeText={(value) => set('comment', value.slice(0, 160))}
           placeholder="Levo o vinho…"
           placeholderTextColor={colors.muted}
-          style={styles.input}
+          variant="field"
           maxLength={160}
           accessibilityLabel="Recadinho curto"
         />
@@ -457,7 +461,8 @@ export default function EventFormScreen() {
           onChangeText={(value) => set('photoLink', value.slice(0, 300))}
           placeholder="https://… (Drive, álbum…)"
           placeholderTextColor={colors.muted}
-          style={[styles.input, errors.photoLink ? styles.inputError : null]}
+          variant="field"
+          invalid={!!errors.photoLink}
           autoCapitalize="none"
           autoCorrect={false}
           keyboardType="url"
@@ -498,7 +503,7 @@ export default function EventFormScreen() {
         onPress={save}
       />
       {existing ? (
-        <Button label="Apagar plano" variant="ghost" onPress={remove} />
+        <Button label="Apagar plano" icon="trash-outline" variant="danger" onPress={remove} />
       ) : (
         <Text style={styles.whoHint}>Combinando como {personName(who)}</Text>
       )}
@@ -513,9 +518,9 @@ const styles = StyleSheet.create({
     ...type.meta,
     marginTop: space.sm,
     marginBottom: space.sm,
-    color: colors.roseDark,
+    color: colors.warnInk,
     fontWeight: '600',
-    backgroundColor: colors.blush,
+    backgroundColor: colors.warnSoft,
     borderRadius: radius.sm,
     paddingVertical: space.sm,
     paddingHorizontal: space.md,
@@ -524,41 +529,26 @@ const styles = StyleSheet.create({
   block: {
     backgroundColor: colors.card,
     borderRadius: radius.lg,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
     padding: space.lg,
-    marginTop: space.md,
+    marginTop: space.lg,
     overflow: 'hidden',
     width: '100%',
     maxWidth: '100%',
   },
-  blockWarn: { borderColor: colors.rose },
-  label: { ...type.section, marginTop: space.lg, marginBottom: space.sm },
+  blockWarn: { borderColor: colors.danger, borderWidth: 1 },
+  label: { ...type.section, marginTop: space.xl, marginBottom: space.sm },
   labelFirst: { marginTop: 0 },
-  fieldHint: { ...type.caption, color: colors.muted, marginTop: space.lg, marginBottom: space.sm },
-  input: {
-    backgroundColor: colors.soft,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: 14,
-    minHeight: 50,
-    color: colors.ink,
-    fontSize: 16,
-    lineHeight: 22,
-    fontFamily: type.body.fontFamily,
-  },
-  inputError: { borderColor: colors.danger },
-  area: { minHeight: 90, textAlignVertical: 'top', paddingTop: 12 },
+  fieldHint: { ...type.label, marginTop: space.xl, marginBottom: space.sm },
   help: { ...type.meta, marginTop: space.sm, flexShrink: 1 },
   whoHint: { ...type.meta, textAlign: 'center', marginTop: space.sm },
-  counter: { ...type.caption, color: colors.muted, marginTop: 4, textAlign: 'right' },
+  counter: { ...type.caption, marginTop: space.xs, textAlign: 'right', fontVariant: ['tabular-nums'] },
   fieldError: { ...type.meta, color: colors.danger, fontWeight: '600', marginTop: space.sm },
   formError: {
-    ...type.meta,
+    ...type.label,
     color: colors.danger,
-    fontWeight: '600',
-    marginTop: space.md,
+    marginTop: space.lg,
     textAlign: 'center',
   },
   switchBlock: {
@@ -570,7 +560,7 @@ const styles = StyleSheet.create({
     marginTop: space.md,
     borderRadius: radius.md,
     overflow: 'hidden',
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
     alignSelf: 'stretch',
   },

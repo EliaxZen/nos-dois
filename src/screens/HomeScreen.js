@@ -22,7 +22,16 @@ import { colors, greeting, greetingAside, personName, radius, space, type } from
 import { QuoteLoader, WeatherLoader } from '../ui/CuteLoaders';
 import { Screen, useLayout } from '../ui/layout';
 import { FadeIn, ListEnter, PressableScale } from '../ui/motion';
-import { CoupleAvatars, EmptyState, EventCard, Fab, SectionTitle, StatusPill } from '../ui/primitives';
+import {
+  ActionRow,
+  CoupleAvatars,
+  EmptyState,
+  EventCard,
+  Fab,
+  Group,
+  SectionTitle,
+  StatusPill,
+} from '../ui/primitives';
 import TodayExtras from '../ui/TodayExtras';
 import WeekStrip from '../ui/WeekStrip';
 
@@ -317,55 +326,6 @@ export default function HomeScreen() {
           </LinearGradient>
         </FadeIn>
 
-        {milestone ? (
-          <PressableScale
-            onPress={openTogether}
-            style={styles.glance}
-            accessibilityLabel={`${untilLabel}: ${milestone.title}`}
-            accessibilityHint="Abre o Cantinho+"
-          >
-            <Text style={styles.glanceTitle}>{untilLabel}</Text>
-            <Text style={styles.glanceText} numberOfLines={1}>
-              {milestone.title}
-            </Text>
-          </PressableScale>
-        ) : null}
-
-        {weekGlance.length ? (
-          <View style={styles.glance}>
-            <Text style={styles.glanceTitle}>Esta semana em 1 olhar</Text>
-            {weekGlance.map((item) => (
-              <Pressable
-                key={item.occurrenceKey || item.id}
-                onPress={() => {
-                  if (item.id) markEventSeen(item.id).catch(() => {});
-                  openEventForm({ eventId: item.id, ideaDate: item.date, ideaTitle: item.title });
-                }}
-                accessibilityRole="button"
-                accessibilityLabel={`${formatLong(item.date)} · ${item.title}`}
-              >
-                <Text style={styles.glanceText} numberOfLines={1}>
-                  {formatLong(item.date)} · {item.title}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-        ) : null}
-
-        {freeDays.length ? (
-          <PressableScale
-            onPress={openTogether}
-            style={styles.glance}
-            accessibilityLabel={`Estamos livres? ${freeDays.map((iso) => formatLong(iso)).join(', ')}`}
-            accessibilityHint="Abre o Cantinho+"
-          >
-            <Text style={styles.glanceTitle}>Estamos livres?</Text>
-            <Text style={styles.glanceText} numberOfLines={2}>
-              {freeDays.map((iso) => formatLong(iso)).join(' · ')}
-            </Text>
-          </PressableScale>
-        ) : null}
-
         {/* 2) Week — day picker */}
         <SectionTitle title="Próximos dias" />
         {pending.forecast ? <WeatherLoader /> : null}
@@ -409,7 +369,7 @@ export default function HomeScreen() {
 
           {ideaTitle && selected === todayISO() ? (
             <View style={styles.voteRow}>
-              <Text style={styles.glanceTitle}>Curte a ideia?</Text>
+              <Text style={styles.voteTitle}>Curtiu a ideia de hoje?</Text>
               <View style={styles.heroActions}>
                 {[
                   ['like', 'curtir'],
@@ -434,8 +394,9 @@ export default function HomeScreen() {
                   accessibilityRole="button"
                   accessibilityHint="Abre o formulário com a ideia"
                   onPress={() => openEventForm({ ideaTitle, ideaDate: selected })}
+                  style={styles.matchBtn}
                 >
-                  <Text style={[styles.glanceText, styles.matchLink]}>Match! {tapVerb} aqui pra combinar.</Text>
+                  <Text style={styles.matchLink}>Os dois curtiram! {tapVerb} aqui pra combinar.</Text>
                 </Pressable>
               ) : null}
             </View>
@@ -451,15 +412,54 @@ export default function HomeScreen() {
           />
         </FadeIn>
 
-        {/* 4) Below fold — weekend only when there is agenda */}
+        {/* 4) Num olhar — contagem, semana e dias livres numa lista só */}
+        <Group title="Num olhar" style={styles.glanceGroup}>
+          {milestone ? (
+            <ActionRow
+              key="milestone"
+              icon="heart-outline"
+              label={untilLabel}
+              detail={milestone.title}
+              onPress={openTogether}
+              accessibilityLabel={`${untilLabel}: ${milestone.title}`}
+              accessibilityHint="Abre o Cantinho+"
+            />
+          ) : null}
+          {weekGlance.map((item) => (
+            <ActionRow
+              key={item.occurrenceKey || item.id}
+              icon="calendar-outline"
+              label={item.title}
+              detail={formatLong(item.date)}
+              onPress={() => {
+                if (item.id) markEventSeen(item.id).catch(() => {});
+                openEventForm({ eventId: item.id, ideaDate: item.date, ideaTitle: item.title });
+              }}
+              accessibilityLabel={`${formatLong(item.date)} · ${item.title}`}
+            />
+          ))}
+          {freeDays.length ? (
+            <ActionRow
+              key="free"
+              icon="sunny-outline"
+              label="Estamos livres?"
+              detail={freeDays.map((iso) => formatLong(iso)).join(' · ')}
+              onPress={openTogether}
+              accessibilityLabel={`Estamos livres? ${freeDays.map((iso) => formatLong(iso)).join(', ')}`}
+              accessibilityHint="Abre o Cantinho+"
+            />
+          ) : null}
+        </Group>
+
+        {/* 5) Below fold — weekend only when there is agenda */}
         {!agendaEmpty ? (
           <>
             <SectionTitle title="Este fim de semana" count={weekendItems.length || undefined} />
             <View style={styles.weekend}>
               <Text style={styles.weekendLead}>
                 {weekendItems.length
-                  ? `${tapVerb} no dia para ver em cima`
-                  : 'Ainda livre — combina um plano se quiser'}
+                  ? `${tapVerb} num dia para ver os planos lá em cima`
+                  : 'Fim de semana livre por enquanto.'}
               </Text>
               {weekend.map((iso) => {
                 const dayItems = weekendItems.filter((item) => item.date === iso);
@@ -494,7 +494,7 @@ export default function HomeScreen() {
                         </ListEnter>
                       ))
                     ) : isOpen ? (
-                      <Text style={styles.emptyDay}>ainda livre neste dia</Text>
+                      <Text style={styles.emptyDay}>Livre neste dia.</Text>
                     ) : null}
                   </View>
                 );
@@ -503,7 +503,7 @@ export default function HomeScreen() {
           </>
         ) : null}
 
-        {/* 5) Por vir — capped, same card language */}
+        {/* 6) Por vir — capped, same card language */}
         {!agendaEmpty && laterShown.length ? (
           <>
             <SectionTitle title="Por vir" count={later.length} />
@@ -532,7 +532,6 @@ export default function HomeScreen() {
         <View
           style={[
             styles.fabWrap,
-            webPhone ? styles.fabWrapWeb : null,
             { right: webPhone ? 20 : tiny ? 10 : 14, bottom: bottomSafe + 10 },
           ]}
           pointerEvents="box-none"
@@ -556,22 +555,22 @@ const styles = StyleSheet.create({
   hero: {
     borderRadius: radius.xl,
     paddingVertical: space.xl,
-    paddingHorizontal: space.lg,
+    paddingHorizontal: space.xl,
     marginTop: space.sm,
   },
-  heroCompact: { paddingVertical: space.lg, paddingHorizontal: space.md, borderRadius: radius.lg },
+  heroCompact: { paddingVertical: space.lg, paddingHorizontal: space.lg, borderRadius: radius.lg },
   heroTop: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,
     overflow: 'visible',
     paddingRight: 2,
-    paddingBottom: 4,
+    paddingBottom: space.xs,
   },
-  brand: { ...type.title, letterSpacing: -0.5 },
-  greet: { ...type.meta, color: colors.roseDark, marginTop: 4, fontWeight: '600' },
+  brand: { ...type.title },
+  greet: { ...type.label, color: colors.roseDark, marginTop: space.xs },
   quote: { ...type.meta, marginTop: space.sm, color: colors.muted, flexShrink: 1 },
-  quoteWait: { marginTop: space.sm, marginRight: -8 },
+  quoteWait: { marginTop: space.sm, marginRight: -space.sm },
   heroRow: {
     marginTop: space.lg,
     flexDirection: 'row',
@@ -588,25 +587,25 @@ const styles = StyleSheet.create({
     height: 44,
     borderRadius: 22,
     backgroundColor: colors.card,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  glanceGroup: { marginTop: space.section },
   weekend: {
-    backgroundColor: colors.soft,
+    backgroundColor: colors.card,
     borderRadius: radius.lg,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
-    paddingVertical: space.lg,
-    paddingHorizontal: space.lg,
+    padding: space.lg,
     marginBottom: space.sm,
   },
-  weekendLead: { ...type.meta, color: colors.muted, fontWeight: '600', marginBottom: space.md },
+  weekendLead: { ...type.meta, marginBottom: space.md },
   dayBlock: { marginBottom: space.sm },
   dayBlockOn: {
-    backgroundColor: colors.card,
-    borderRadius: radius.sm,
+    backgroundColor: colors.blush,
+    borderRadius: radius.md,
     padding: space.sm,
   },
   dayLabelRow: {
@@ -614,47 +613,37 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: space.sm,
-    marginBottom: space.sm,
+    minHeight: 44,
     flexWrap: 'wrap',
     width: '100%',
     alignSelf: 'stretch',
   },
-  dayLabel: { ...type.caption, color: colors.muted, fontWeight: '700', flexShrink: 1 },
-  daySky: { ...type.caption, color: colors.teal, fontWeight: '700', flexShrink: 1 },
-  emptyDay: { ...type.meta, fontStyle: 'italic', marginBottom: space.sm, color: colors.muted },
-  moreLater: { ...type.meta, color: colors.muted, marginBottom: space.lg, fontWeight: '600' },
+  dayLabel: { ...type.label, color: colors.ink, flexShrink: 1 },
+  daySky: { ...type.caption, color: colors.teal, flexShrink: 1 },
+  emptyDay: { ...type.meta, marginBottom: space.sm },
+  moreLater: { ...type.meta, marginBottom: space.lg, fontWeight: '600' },
   fabWrap: { position: 'absolute', zIndex: 20 },
-  fabWrapWeb: { elevation: 8 },
-  glance: {
-    backgroundColor: colors.soft,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: space.md,
-    marginBottom: space.md,
-    gap: 4,
-  },
-  glanceTitle: { ...type.caption, color: colors.roseDark, fontWeight: '700' },
-  glanceText: { ...type.meta, color: colors.ink },
   voteRow: {
     backgroundColor: colors.blush,
-    borderRadius: radius.md,
-    padding: space.md,
+    borderRadius: radius.lg,
+    padding: space.lg,
+    marginTop: space.sm,
     marginBottom: space.sm,
-    gap: space.sm,
+    gap: space.md,
   },
+  voteTitle: { ...type.label, color: colors.ink },
   voteBtn: {
     backgroundColor: colors.card,
-    borderRadius: 999,
+    borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.roseLine,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    minHeight: 40,
+    paddingHorizontal: space.lg,
+    minHeight: 44,
     justifyContent: 'center',
   },
   voteBtnOn: { backgroundColor: colors.roseDark, borderColor: colors.roseDark },
-  voteText: { ...type.caption, color: colors.roseDark, fontWeight: '700' },
+  voteText: { ...type.chip, color: colors.roseDark, fontWeight: '700' },
   voteTextOn: { color: colors.white },
-  matchLink: { color: colors.roseDark, fontWeight: '700' },
+  matchBtn: { minHeight: 44, justifyContent: 'center' },
+  matchLink: { ...type.label, color: colors.roseDark, textDecorationLine: 'underline' },
 });
