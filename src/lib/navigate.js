@@ -15,3 +15,7 @@ export function openSettings() {
 export function openInfo() {
   router.push('/info');
 }
+
+export function openTogether() {
+  router.push('/together');
+}

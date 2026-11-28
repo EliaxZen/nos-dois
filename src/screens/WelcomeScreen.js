@@ -10,17 +10,17 @@ import { FadeIn, PressableScale, ScreenExit } from '../ui/motion';
 import { Avatar, CoupleAvatars } from '../ui/primitives';
 
 export default function WelcomeScreen() {
-  const { chooseWho, who, coupleCode } = useApp();
+  const { ready, chooseWho, who, coupleCode } = useApp();
   const { compact } = useLayout();
   const router = useRouter();
   const [departing, setDeparting] = useState(false);
 
   useEffect(() => {
-    if (departing) return undefined;
+    if (departing || !ready) return undefined;
     if (who && coupleCode) router.replace('/home');
     else if (who) router.replace('/pair');
     return undefined;
-  }, [who, coupleCode, router, departing]);
+  }, [ready, who, coupleCode, router, departing]);
 
   const pick = async (personId) => {
     if (departing) return;

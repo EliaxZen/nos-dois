@@ -8,7 +8,11 @@ module.exports = defineConfig([
   eslintPluginPrettierRecommended,
   {
     ignores: [
-      'dist/*',
+      'dist/**',
+      '.tmp-*/**',
+      '.agents/**',
+      '.impeccable/**',
+      'scripts/_tmp-*',
       'android/**',
       'ios/**',
       '.expo/**',

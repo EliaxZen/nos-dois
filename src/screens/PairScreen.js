@@ -1,16 +1,17 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { useRouter } from 'expo-router';
 import { useApp } from '../context/AppContext';
 import { explainCoupleCode, explainPairNetworkError } from '../lib/pairCode';
 import { colors, otherPerson, personName, radius, space, type } from '../theme';
 import { Screen, useLayout } from '../ui/layout';
+import ThemedTextInput from '../ui/ThemedTextInput';
 import { FadeIn } from '../ui/motion';
 import { Avatar, Button, CoupleAvatars } from '../ui/primitives';
 
 export default function PairScreen() {
-  const { who, coupleCode, prepareCouple, commitCouple, joinCouple, chooseWho } = useApp();
+  const { ready, who, coupleCode, prepareCouple, commitCouple, joinCouple, chooseWho } = useApp();
   const { compact } = useLayout();
   const router = useRouter();
   const [code, setCode] = useState('');
@@ -21,9 +22,11 @@ export default function PairScreen() {
   const other = otherPerson(who);
 
   useEffect(() => {
+    // Antes do boot `who` ainda é null: não redireciona (deep link pra /pair quicava).
+    if (!ready) return;
     if (!who) router.replace('/welcome');
     else if (coupleCode) router.replace('/home');
-  }, [who, coupleCode, router]);
+  }, [ready, who, coupleCode, router]);
 
   const run = async (fn) => {
     setError('');
@@ -132,7 +135,7 @@ export default function PairScreen() {
           <Text style={styles.joinHint}>
             Cola o que {other.name} te mandou — 6 caracteres, no formato ABC-DEF.
           </Text>
-          <TextInput
+          <ThemedTextInput
             value={code}
             onChangeText={(value) => {
               setCode(value);

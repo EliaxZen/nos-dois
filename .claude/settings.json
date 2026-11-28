@@ -1,0 +1,11 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": "codegraph sync -q . || codegraph unlock . && codegraph sync -q .", "timeout": 120 }
+        ]
+      }
+    ]
+  }
+}

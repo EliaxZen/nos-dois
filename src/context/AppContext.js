@@ -1,13 +1,36 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { requestAppPermissions } from '../lib/location';
-import { requestNotificationPermission, syncNotifications } from '../lib/notifications';
+import {
+  firePartnerPing,
+  fireRemindersNow,
+  requestNotificationPermission,
+  syncNotifications,
+} from '../lib/notifications';
 import { createCoupleCode, normalizeCoupleCode } from '../lib/ids';
 import { DEFAULT_PREFS, mergePrefs } from '../lib/options';
+import { presenceLine, shouldAnnouncePing } from '../lib/presence';
 import { asArray, parseJson } from '../lib/safe';
-import { cloudReady, copyCouple, ensureCouple, removeEvent, resyncCouple, saveEvent, subscribeCloudStatus, subscribeEvents } from '../lib/sync';
-
+import { personName } from '../theme/people';
+import { emptyBag } from '../lib/coupleBag';
+import { registerPushToken, sendPartnerPush } from '../lib/push';
+import {
+  cloudReady,
+  copyCouple,
+  ensureCouple,
+  patchBag,
+  removeEvent,
+  resyncCouple,
+  saveEvent,
+  savePushToken,
+  sendPing,
+  subscribeCloudStatus,
+  subscribeEvents,
+  touchPresence,
+} from '../lib/sync';
 const PROFILE_KEY = 'nosdois:profile';
+const SEEN_PINGS_KEY = 'nosdois:seenPings';
 const AppContext = createContext(null);
 
 export function AppProvider({ children }) {
@@ -19,7 +42,14 @@ export function AppProvider({ children }) {
   const [synced, setSynced] = useState(cloudReady());
   const [city, setCity] = useState('São Paulo');
   const [prefs, setPrefs] = useState(DEFAULT_PREFS);
+  const [presence, setPresence] = useState({});
+  const [bag, setBag] = useState(emptyBag());
   const lastNotifySig = useRef('');
+  const seenPingsRef = useRef(new Set());
+  const eventsRef = useRef(events);
+  useEffect(() => {
+    eventsRef.current = events;
+  }, [events]);
 
   const profilePayload = (nextWho, nextCode, nextCity, nextPrefs) => ({
     who: nextWho,
@@ -30,10 +60,13 @@ export function AppProvider({ children }) {
 
   useEffect(() => {
     let alive = true;
-    AsyncStorage.getItem(PROFILE_KEY)
-      .then((raw) => {
+    // pings vistos carregam ANTES do coupleCode: senão o 1º sync reavisava o último toque a cada abertura
+    Promise.all([AsyncStorage.getItem(PROFILE_KEY), AsyncStorage.getItem(SEEN_PINGS_KEY).catch(() => null)])
+      .then(([raw, seenRaw]) => {
         const parsed = parseJson(raw, {});
         if (!alive) return;
+        const seen = parseJson(seenRaw, []);
+        if (Array.isArray(seen)) seenPingsRef.current = new Set([...seen.filter(Boolean), ...seenPingsRef.current]);
         if (parsed && typeof parsed === 'object') {
           if (parsed.who) setWho(parsed.who);
           if (parsed.coupleCode) setCoupleCode(parsed.coupleCode);
@@ -82,15 +115,37 @@ export function AppProvider({ children }) {
   }, [ready]);
 
   useEffect(() => {
+    // leaveCouple já zera presença; setState síncrono aqui só causava render em cascata
     if (!coupleCode) return undefined;
     lastNotifySig.current = '';
-    const unsub = subscribeEvents(coupleCode, (next) => {
+    const unsub = subscribeEvents(coupleCode, (next, state) => {
       const list = Array.isArray(next) ? next : [];
       setEvents(list);
+      if (state && state.presence) setPresence(state.presence);
+      if (state && state.bag) setBag({ ...emptyBag(), ...state.bag });
+      const ping = state && state.ping;
+      if (shouldAnnouncePing(ping, who, seenPingsRef.current)) {
+        seenPingsRef.current.add(ping.id);
+        const trimmed = [...seenPingsRef.current].slice(-40);
+        seenPingsRef.current = new Set(trimmed);
+        AsyncStorage.setItem(SEEN_PINGS_KEY, JSON.stringify(trimmed)).catch(() => {});
+        firePartnerPing(personName(ping.from)).catch(() => {});
+      }
       const sig = list
         .map((item) =>
           item
-            ? [item.id, item.updatedAt || 0, item.date, item.time, item.notifyOnDay, item.notifyDayBefore, item.notifyTwoDaysBefore, item.notifyAtTime, item.notifyHour, item.title].join(':')
+            ? [
+                item.id,
+                item.updatedAt || 0,
+                item.date,
+                item.time,
+                item.notifyOnDay,
+                item.notifyDayBefore,
+                item.notifyTwoDaysBefore,
+                item.notifyAtTime,
+                item.notifyHour,
+                item.title,
+              ].join(':')
             : ''
         )
         .sort()
@@ -105,7 +160,45 @@ export function AppProvider({ children }) {
       if (unsub) unsub();
       if (unsubStatus) unsubStatus();
     };
-  }, [coupleCode]);
+  }, [coupleCode, who]);
+
+  useEffect(() => {
+    if (!coupleCode || !who) return undefined;
+    let alive = true;
+    const beat = () => {
+      if (!alive || AppState.currentState !== 'active') return;
+      touchPresence(coupleCode, who)
+        .then((state) => {
+          if (alive && state && state.presence) setPresence(state.presence);
+        })
+        .catch(() => {});
+    };
+    const refillReminders = () => {
+      if (!alive || AppState.currentState !== 'active') return;
+      // Reagenda a janela dos próximos lembretes (iOS ~64 pending).
+      syncNotifications(eventsRef.current).catch(() => {});
+    };
+    beat();
+    refillReminders();
+    registerPushToken()
+      .then((token) => {
+        if (!alive || !token) return null;
+        return savePushToken(coupleCode, who, token);
+      })
+      .catch(() => {});
+    const timer = setInterval(beat, 25000);
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        beat();
+        refillReminders();
+      }
+    });
+    return () => {
+      alive = false;
+      clearInterval(timer);
+      if (sub) sub.remove();
+    };
+  }, [coupleCode, who]);
 
   const persistProfile = async (nextWho, nextCode) => {
     setWho(nextWho);
@@ -126,9 +219,32 @@ export function AppProvider({ children }) {
       ready,
       who,
       coupleCode,
-      events: coupleCode ? events : [],
+      events: coupleCode
+        ? events.filter((item) => !item || !item.privateDraft || item.createdBy === who)
+        : [],
       saving,
       synced,
+      presence,
+      presenceLabel: presenceLine(who, presence),
+      bag,
+      updateBag: async (mutator) => {
+        if (!coupleCode) throw new Error('Sem espaço do casal.');
+        const state = await patchBag(coupleCode, mutator);
+        if (state && state.bag) setBag({ ...emptyBag(), ...state.bag });
+        return state;
+      },
+      markEventSeen: async (eventId) => {
+        if (!coupleCode || !who || !eventId) return;
+        await patchBag(coupleCode, (prev) => {
+          const reads = { ...(prev.eventReads || {}) };
+          const row = { ...(reads[eventId] || {}) };
+          row[who] = Date.now();
+          reads[eventId] = row;
+          return { ...prev, eventReads: reads };
+        }).then((state) => {
+          if (state && state.bag) setBag({ ...emptyBag(), ...state.bag });
+        });
+      },
       city,
       setCity,
       prefs,
@@ -199,11 +315,15 @@ export function AppProvider({ children }) {
       leaveCouple: async () => {
         await persistProfile(who, '');
         setEvents([]);
+        setBag(emptyBag());
+        setPresence({});
       },
       resyncNow: async () => {
         if (!coupleCode) throw new Error('Sem código do casal.');
         const state = await resyncCouple(coupleCode);
         setEvents(asArray(state && state.events));
+        if (state && state.presence) setPresence(state.presence);
+        if (state && state.bag) setBag({ ...emptyBag(), ...state.bag });
         return state;
       },
       resetCoupleCode: async () => {
@@ -214,8 +334,21 @@ export function AppProvider({ children }) {
         await persistProfile(who, nextCode);
         return nextCode;
       },
+      /** Remarca + toca avisos neste celular (não chega no outro aparelho). */
+      testRemindersNow: async () => {
+        if (!coupleCode) throw new Error('Sem código do casal.');
+        await resyncCouple(coupleCode).catch(() => {});
+        return fireRemindersNow(events);
+      },
+      /** Ping na nuvem + push remoto se o outro tiver token; senão avisa ao sincronizar. */
+      nudgePartner: async () => {
+        if (!coupleCode || !who) throw new Error('Sem espaço do casal.');
+        const result = await sendPing(coupleCode, who);
+        const pushed = result && result.otherToken ? await sendPartnerPush(result.otherToken, who) : false;
+        return { ...(result || {}), pushed: !!pushed };
+      },
     }),
-    [ready, who, coupleCode, events, saving, synced, city, prefs]
+    [ready, who, coupleCode, events, saving, synced, presence, bag, city, prefs]
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

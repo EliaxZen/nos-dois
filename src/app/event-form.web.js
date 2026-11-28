@@ -20,7 +20,9 @@ export default function EventFormRouteWeb() {
           isPresented={presented}
           onDismiss={() => {
             setPresented(false);
-            router.back();
+            // Link direto / F5 não tem histórico: volta pra agenda.
+            if (router.canGoBack()) router.back();
+            else router.replace('/home');
           }}
           snapPoints={['full']}
           showDragIndicator

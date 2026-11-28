@@ -1,6 +1,6 @@
 {
   "name": "nos-dois",
-  "version": "1.0.2",
+  "version": "1.0.4",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo/metro-runtime": "~58.0.16",
@@ -12,6 +12,7 @@
     "babel-preset-expo": "~58.0.0",
     "expo": "~58.0.22",
     "expo-clipboard": "~58.0.4",
+    "expo-constants": "~58.0.15",
     "expo-device": "~58.0.5",
     "expo-haptics": "~58.0.7",
     "expo-linear-gradient": "~58.0.3",
@@ -19,6 +20,8 @@
     "expo-notifications": "~58.1.7",
     "expo-router": "~58.0.30",
     "expo-status-bar": "~58.0.4",
+    "expo-system-ui": "~58.0.7",
+    "expo-updates": "~58.0.21",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.1",
@@ -42,6 +45,7 @@
     "web": "expo start --web --port 8081",
     "preview": "expo start --web --port 8081",
     "setup:windows": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/setup-windows.ps1",
+    "ota": "npx eas-cli update --channel production --environment production",
     "test": "node --experimental-detect-module --import ./tests/register.mjs tests/unit.mjs",
     "lint": "eslint . --ext .js,.jsx",
     "lint:fix": "eslint . --ext .js,.jsx --fix",

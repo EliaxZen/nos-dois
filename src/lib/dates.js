@@ -11,14 +11,20 @@ export function toISODate(date) {
   return `${y}-${m}-${d}`;
 }
 
-export function parseISODate(iso) {
-  const parts = String(iso || '').split('-').map(Number);
-  const y = parts[0];
-  const m = parts[1];
-  const d = parts[2];
-  if (!y || !m || !d) return new Date();
+/** Aceita só calendário real AAAA-MM-DD (rejeita 2026-99-99 e overflow). */
+export function isValidISODate(iso) {
+  const raw = String(iso || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return false;
+  const [y, m, d] = raw.split('-').map(Number);
+  if (m < 1 || m > 12 || d < 1 || d > 31) return false;
   const date = new Date(y, m - 1, d);
-  return Number.isNaN(date.getTime()) ? new Date() : date;
+  return date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d;
+}
+
+export function parseISODate(iso) {
+  if (!isValidISODate(iso)) return new Date();
+  const [y, m, d] = String(iso).trim().split('-').map(Number);
+  return new Date(y, m - 1, d);
 }
 
 export function addDays(iso, n) {
@@ -88,35 +94,58 @@ export function getWeekendISOs(from = new Date(), includeFriday = false) {
   return includeFriday ? [friday, saturday, sunday] : [saturday, sunday];
 }
 
+/** Dias corridos de `fromIso` até `toIso` (negativo se antes); imune a horário de verão. */
+export function daysBetween(fromIso, toIso) {
+  const a = parseISODate(fromIso);
+  const b = parseISODate(toIso);
+  const utcA = Date.UTC(a.getFullYear(), a.getMonth(), a.getDate());
+  const utcB = Date.UTC(b.getFullYear(), b.getMonth(), b.getDate());
+  return Math.round((utcB - utcA) / 86400000);
+}
+
 function stepDates(start, step, today, end) {
   const dates = [];
-  let current = start;
-  let guard = 0;
-  while (current < today && guard < 120) {
-    current = typeof step === 'function' ? step(current) : addDays(current, step);
-    guard += 1;
-  }
+  // pula direto pra perto de hoje: série antiga não pode ficar presa no passado
+  const behind = daysBetween(start, today);
+  let n = behind > 0 ? Math.ceil(behind / step) : 0;
+  let current = addDays(start, n * step);
   while (current <= end && dates.length < 40) {
     dates.push(current);
-    current = typeof step === 'function' ? step(current) : addDays(current, step);
+    n += 1;
+    current = addDays(start, n * step);
+  }
+  return dates;
+}
+
+function monthlyDates(start, today, end) {
+  const dates = [];
+  const s = parseISODate(start);
+  const t = parseISODate(today);
+  // sempre conta a partir do início: dia 31 não vira 28 pra sempre depois de fevereiro
+  let n = Math.max(0, (t.getFullYear() - s.getFullYear()) * 12 + t.getMonth() - s.getMonth() - 1);
+  let current = addMonths(start, n);
+  while (current <= end && dates.length < 40) {
+    if (current >= today) dates.push(current);
+    n += 1;
+    current = addMonths(start, n);
   }
   return dates;
 }
 
 function weekendSeries(startIso, today, end, everyDays) {
   const dates = [];
-  let [sat, sun] = weekendPair(startIso);
-  let guard = 0;
-  while (sun < today && guard < 80) {
-    sat = addDays(sat, everyDays);
-    sun = addDays(sun, everyDays);
-    guard += 1;
-  }
+  const [firstSat, firstSun] = weekendPair(startIso);
+  const behind = daysBetween(firstSun, today);
+  let n = behind > 0 ? Math.ceil(behind / everyDays) : 0;
+  let sat = addDays(firstSat, n * everyDays);
+  let sun = addDays(firstSun, n * everyDays);
   while (sat <= end && dates.length < 40) {
-    if (sat >= today) dates.push(sat);
+    // início num domingo: o sábado anterior não é desse plano
+    if (sat >= today && sat >= startIso) dates.push(sat);
     if (sun >= today && sun <= end) dates.push(sun);
-    sat = addDays(sat, everyDays);
-    sun = addDays(sun, everyDays);
+    n += 1;
+    sat = addDays(firstSat, n * everyDays);
+    sun = addDays(firstSun, n * everyDays);
   }
   return dates;
 }
@@ -125,13 +154,15 @@ export function expandOccurrences(event, horizonDays = 70) {
   if (!event || !event.date) return [];
   const rule = normalizeRepeat(event);
   if (rule === 'once') return [event.date];
+  // data quebrada numa série viraria "todo dia a partir de hoje"
+  if (!isValidISODate(event.date)) return [];
   const today = todayISO();
   const end = addDays(today, horizonDays);
   if (rule === 'daily') return stepDates(event.date, 1, today, end);
   if (rule === 'every2days') return stepDates(event.date, 2, today, end);
   if (rule === 'weekly') return stepDates(event.date, 7, today, end);
   if (rule === 'biweekly') return stepDates(event.date, 14, today, end);
-  if (rule === 'monthly') return stepDates(event.date, (iso) => addMonths(iso, 1), today, end);
+  if (rule === 'monthly') return monthlyDates(event.date, today, end);
   if (rule === 'weekends') return weekendSeries(event.date, today, end, 7);
   if (rule === 'altWeekends') return weekendSeries(event.date, today, end, 14);
   return [event.date];

@@ -54,7 +54,7 @@ export function useLayout() {
     titleSize: tiny ? 26 : compact && !webPhone ? 28 : 32,
     gap: tiny ? 6 : compact && !webPhone ? 8 : 12,
     bottomSafe,
-    scrollPad: bottomSafe + 36,
+    scrollPad: bottomSafe + 56,
     fabClear: bottomSafe + 118,
   };
 }

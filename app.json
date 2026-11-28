@@ -2,7 +2,7 @@
   "expo": {
     "name": "Nós Dois",
     "slug": "nos-dois",
-    "version": "1.0.2",
+    "version": "1.0.4",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -14,6 +14,7 @@
     },
     "ios": {
       "supportsTablet": true,
+      "userInterfaceStyle": "light",
       "bundleIdentifier": "com.eliaserica.nosdois",
       "infoPlist": {
         "NSUserNotificationsUsageDescription": "Para avisar vocês no dia ou um dia antes do que combinaram.",
@@ -21,8 +22,9 @@
       }
     },
     "android": {
+      "userInterfaceStyle": "light",
       "package": "com.eliaserica.nosdois",
-      "versionCode": 3,
+      "versionCode": 5,
       "adaptiveIcon": {
         "backgroundColor": "#F8EFE8",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -56,7 +58,31 @@
           "locationWhenInUsePermission": "Para puxar o clima, o ar e o horário do sol da cidade certa."
         }
       ],
-      "expo-router"
-    ]
+      "expo-router",
+      "expo-updates",
+      "expo-system-ui",
+      "./plugins/withForceLightTheme.js"
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "daef5adc-26f8-48c5-846a-1d80bd90b773"
+      }
+    },
+    "owner": "elias_zen",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/daef5adc-26f8-48c5-846a-1d80bd90b773",
+      "checkAutomatically": "NEVER",
+      "requestHeaders": {
+        "expo-channel-name": "production"
+      }
+    }
   }
 }

@@ -76,6 +76,12 @@ const LOCAL_IDEAS = [
 
 const extrasCache = { key: '', at: 0, data: null };
 
+export function clearExtrasCache() {
+  extrasCache.key = '';
+  extrasCache.at = 0;
+  extrasCache.data = null;
+}
+
 export function describeWeather(code) {
   const n = Number(code);
   if (!Number.isFinite(n)) return { kind: 'cloud', icon: 'partly-sunny-outline', label: 'Tempo instável' };
@@ -394,7 +400,8 @@ async function fetchAlert(uf) {
   const code = normalizeUf(uf);
   if (!code) return null;
   const data = await fetchJson(`https://radarmeteorologico.com.br/api/v1/alertas?uf=${code}`, {
-    timeoutMs: 8000,
+    // API responde em ~11s: com 8s o alerta nunca chegava
+    timeoutMs: 15000,
     empty: {},
   });
   const list = asArray(asObject(data).alertas);
@@ -487,7 +494,7 @@ async function fetchWaves(place) {
   };
 }
 
-function emptyExtras(cityName) {
+export function emptyExtras(cityName) {
   return {
     forecast: { city: cityName || 'São Paulo', days: {} },
     holidays: {},
@@ -503,18 +510,65 @@ function emptyExtras(cityName) {
   };
 }
 
-export async function loadExtras(cityName, prefs) {
+export function extrasPendingAll() {
+  return {
+    quote: true,
+    forecast: true,
+    holidays: true,
+    meta: true,
+    alert: true,
+    bridge: true,
+    idea: true,
+  };
+}
+
+export function extrasPendingNone() {
+  return {
+    quote: false,
+    forecast: false,
+    holidays: false,
+    meta: false,
+    alert: false,
+    bridge: false,
+    idea: false,
+  };
+}
+
+const FALLBACK_QUOTES = [
+  { text: 'O amor mora no combinado simples.', author: '' },
+  { text: 'Estar no mesmo dia já é um plano.', author: '' },
+  { text: 'A gente se encontra no fim de semana — e no meio também.', author: '' },
+];
+
+function pickSafeQuote(quote) {
+  if (quote && quote.text && String(quote.text).length <= 180) return quote;
+  return FALLBACK_QUOTES[new Date().getDate() % FALLBACK_QUOTES.length];
+}
+
+/**
+ * Carrega extras por fatia. `onPart(part, patch)` — part: forecast|holidays|quote|meta|alert|bridge|idea|complete
+ */
+export async function loadExtrasProgressive(cityName, prefs, onPart) {
+  const emit = (part, patch) => {
+    try {
+      if (typeof onPart === 'function') onPart(part, patch);
+    } catch (_error) {
+      // UI não pode derrubar o fetch
+    }
+  };
+
   const fallbackCity = cityName || 'São Paulo';
   const cacheKey = `${fallbackCity}|${prefs && prefs.lat}|${prefs && prefs.lon}|${prefs && prefs.uf}`;
   const now = Date.now();
   if (extrasCache.data && extrasCache.key === cacheKey && now - extrasCache.at < 20 * 60 * 1000) {
+    emit('complete', extrasCache.data);
     return extrasCache.data;
   }
 
   let place = { name: fallbackCity, lat: -23.55, lon: -46.63, uf: 'SP', coastal: false };
   try {
     place = await resolvePlace(fallbackCity, prefs || {});
-  } catch (error) {
+  } catch (_error) {
     place = { name: fallbackCity, lat: -23.55, lon: -46.63, uf: 'SP', coastal: false };
   }
 
@@ -522,50 +576,74 @@ export async function loadExtras(cityName, prefs) {
   const iso = todayISO();
   const forecast = await runSafeAsync(() => fetchForecast(place), { city: place.name, days: {} });
   const todayWeather = asObject(forecast.days)[iso] || null;
-
-  const [holidays, todayBr, sunRemote, air, alert, longWeekend, quote, remoteIdea, waves] = await Promise.all([
-    runSafeAsync(() => fetchHolidays(year), {}),
-    runSafeAsync(() => fetchTodayBr(), null),
-    runSafeAsync(() => fetchSun(place, iso), null),
-    runSafeAsync(() => fetchAir(place), null),
-    runSafeAsync(() => fetchAlert(place.uf), null),
-    runSafeAsync(() => fetchLongWeekend(), null),
-    runSafeAsync(() => fetchQuote(), null),
-    runSafeAsync(() => fetchDateIdea(todayWeather), null),
-    runSafeAsync(() => fetchWaves(place), null),
-  ]);
-
-  const sun = sunRemote || sunFromForecast(todayWeather);
-  const local = pickLocalIdea(todayWeather, place, air);
-  const dateIdea = {
-    title: (remoteIdea && remoteIdea.title) || (local && local.title) || 'Um café juntos',
-    why: ideaWhy(todayWeather, air),
-  };
-  const fallbackQuotes = [
-    { text: 'O amor mora no combinado simples.', author: '' },
-    { text: 'Estar no mesmo dia já é um plano.', author: '' },
-    { text: 'A gente se encontra no fim de semana — e no meio também.', author: '' },
-  ];
-  const safeQuote =
-    quote && quote.text && String(quote.text).length <= 180
-      ? quote
-      : fallbackQuotes[new Date().getDate() % fallbackQuotes.length];
-
-  const next = {
+  const forecastPatch = {
     forecast: asObject(forecast, { city: place.name, days: {} }),
-    holidays: asObject(holidays, {}),
-    todayBr,
-    sun,
-    air,
-    alert,
-    longWeekend,
-    quote: safeQuote,
-    dateIdea,
-    waves,
     place,
   };
+  emit('forecast', forecastPatch);
+
+  const settled = { ...emptyExtras(place.name), ...forecastPatch };
+
+  await Promise.all([
+    (async () => {
+      const holidays = asObject(await runSafeAsync(() => fetchHolidays(year), {}), {});
+      settled.holidays = holidays;
+      emit('holidays', { holidays });
+    })(),
+    (async () => {
+      const [todayBr, quote] = await Promise.all([
+        runSafeAsync(() => fetchTodayBr(), null),
+        runSafeAsync(() => fetchQuote(), null),
+      ]);
+      const safeQuote = pickSafeQuote(quote);
+      settled.todayBr = todayBr;
+      settled.quote = safeQuote;
+      emit('quote', { todayBr, quote: safeQuote });
+    })(),
+    (async () => {
+      const [sunRemote, air] = await Promise.all([
+        runSafeAsync(() => fetchSun(place, iso), null),
+        runSafeAsync(() => fetchAir(place), null),
+      ]);
+      const sun = sunRemote || sunFromForecast(todayWeather);
+      settled.sun = sun;
+      settled.air = air;
+      emit('meta', { sun, air });
+    })(),
+    (async () => {
+      const alert = await runSafeAsync(() => fetchAlert(place.uf), null);
+      settled.alert = alert;
+      emit('alert', { alert });
+    })(),
+    (async () => {
+      const longWeekend = await runSafeAsync(() => fetchLongWeekend(), null);
+      settled.longWeekend = longWeekend;
+      emit('bridge', { longWeekend });
+    })(),
+    (async () => {
+      const [remoteIdea, waves] = await Promise.all([
+        runSafeAsync(() => fetchDateIdea(todayWeather), null),
+        runSafeAsync(() => fetchWaves(place), null),
+      ]);
+      const airForIdea = settled.air;
+      const local = pickLocalIdea(todayWeather, place, airForIdea);
+      const dateIdea = {
+        title: (remoteIdea && remoteIdea.title) || (local && local.title) || 'Um café juntos',
+        why: ideaWhy(todayWeather, airForIdea),
+      };
+      settled.dateIdea = dateIdea;
+      settled.waves = waves;
+      emit('idea', { dateIdea, waves });
+    })(),
+  ]);
+
   extrasCache.key = cacheKey;
-  extrasCache.at = now;
-  extrasCache.data = next;
-  return next;
+  extrasCache.at = Date.now();
+  extrasCache.data = settled;
+  emit('complete', settled);
+  return settled;
+}
+
+export async function loadExtras(cityName, prefs) {
+  return loadExtrasProgressive(cityName, prefs, null);
 }

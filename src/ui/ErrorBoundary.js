@@ -12,17 +12,25 @@ export default class ErrorBoundary extends React.Component {
     return { failed: true };
   }
 
-  componentDidCatch() {
-    // a agenda continua depois do retry
+  componentDidCatch(error, info) {
+    // a agenda continua depois do retry; em dev, não engolir o erro calado
+    if (typeof __DEV__ !== 'undefined' && __DEV__) console.warn('ErrorBoundary', error, info && info.componentStack);
   }
 
   render() {
     if (!this.state.failed) return this.props.children;
     return (
       <View style={styles.wrap}>
-        <Text style={styles.title}>Algo travou</Text>
+        <Text style={styles.title} accessibilityRole="header">
+          Algo travou
+        </Text>
         <Text style={styles.text}>A agenda não some. É só tentar de novo.</Text>
-        <Pressable style={styles.btn} onPress={() => this.setState({ failed: false })}>
+        <Pressable
+          style={styles.btn}
+          accessibilityRole="button"
+          accessibilityLabel="Tentar de novo"
+          onPress={() => this.setState({ failed: false })}
+        >
           <Text style={styles.btnText}>Tentar de novo</Text>
         </Pressable>
       </View>
@@ -42,7 +50,7 @@ const styles = StyleSheet.create({
   text: { marginTop: 8, color: colors.muted, textAlign: 'center', fontFamily: font, lineHeight: 22 },
   btn: {
     marginTop: 18,
-    backgroundColor: colors.rose,
+    backgroundColor: colors.roseDark,
     borderRadius: 14,
     paddingHorizontal: 18,
     minHeight: 48,

@@ -1,16 +1,27 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { useRouter } from 'expo-router';
 import { useApp } from '../context/AppContext';
 import { formatLong, getWeekendISOs, todayISO, visibleItems } from '../lib/dates';
-import { loadExtras, planTip } from '../lib/extras';
-import { openEventForm, openInfo, openSettings } from '../lib/navigate';
+import {
+  clearExtrasCache,
+  emptyExtras,
+  extrasPendingAll,
+  extrasPendingNone,
+  loadExtrasProgressive,
+  planTip,
+} from '../lib/extras';
+import { emptyIdeaForDate } from '../lib/emptyIdeas';
+import { daysUntil, nextMilestone } from '../lib/coupleBag';
+import { freeTogetherDays } from '../lib/freeSlots';
+import { openEventForm, openInfo, openSettings, openTogether } from '../lib/navigate';
+import { seasonAccent } from '../lib/seasonTheme';
 import { colors, greeting, greetingAside, personName, radius, space, type } from '../theme';
+import { QuoteLoader, WeatherLoader } from '../ui/CuteLoaders';
 import { Screen, useLayout } from '../ui/layout';
-import { ExtrasSkeleton, FadeIn, ListEnter, PressableScale, Shimmer } from '../ui/motion';
+import { FadeIn, ListEnter, PressableScale } from '../ui/motion';
 import { CoupleAvatars, EmptyState, EventCard, Fab, SectionTitle, StatusPill } from '../ui/primitives';
 import TodayExtras from '../ui/TodayExtras';
 import WeekStrip from '../ui/WeekStrip';
@@ -19,9 +30,11 @@ const tapVerb = Platform.OS === 'web' ? 'Clique' : 'Toque';
 const LATER_CAP = 3;
 
 export default function HomeScreen() {
-  const { who, events, coupleCode, synced, city, prefs } = useApp();
+  const { who, events, coupleCode, synced, presenceLabel, city, prefs, resyncNow, bag, updateBag, markEventSeen } =
+    useApp();
   const { compact, tiny, fabClear, bottomSafe, webPhone, isWeb } = useLayout();
-  const router = useRouter();
+  const extrasGen = useRef(0);
+  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
     if (!isWeb || typeof document === 'undefined') return undefined;
@@ -31,11 +44,6 @@ export default function HomeScreen() {
       document.title = prev;
     };
   }, [isWeb]);
-
-  useEffect(() => {
-    if (!who) router.replace('/welcome');
-    else if (!coupleCode) router.replace('/pair');
-  }, [who, coupleCode, router]);
 
   const [selected, setSelected] = useState(todayISO());
   const weekend = getWeekendISOs(new Date(), prefs && prefs.weekendStart === 'friday');
@@ -50,27 +58,87 @@ export default function HomeScreen() {
   const selectedItems = items.filter((item) => item.date === selected);
   const later = items.filter((item) => item.date > selected && !weekend.includes(item.date));
   const marks = useMemo(() => [...new Set(items.map((item) => item.date))], [items]);
-  const [extras, setExtras] = useState({ forecast: { city, days: {} }, holidays: {} });
-  const [extrasReady, setExtrasReady] = useState(false);
+  const [extras, setExtras] = useState(() => emptyExtras(city));
+  const [pending, setPending] = useState(() => extrasPendingAll());
+
+  // Só o lugar importa pro clima: mudar lembrete/fim de semana não recarrega tudo.
+  const placeLat = prefs && prefs.lat;
+  const placeLon = prefs && prefs.lon;
+  const placeUf = prefs && prefs.uf;
+  const placeKey = `${city}|${placeLat}|${placeLon}|${placeUf}`;
+  const [extrasKey, setExtrasKey] = useState(placeKey);
+  if (extrasKey !== placeKey) {
+    // Trocou o lugar: zera durante o render (sem setState em efeito).
+    setExtrasKey(placeKey);
+    setExtras(emptyExtras(city));
+    setPending(extrasPendingAll());
+  }
+
+  const startExtras = useCallback(() => {
+    // Geração: um load antigo (refresh, troca de cidade) não sobrescreve o novo.
+    extrasGen.current += 1;
+    const gen = extrasGen.current;
+    const alive = () => extrasGen.current === gen;
+    return loadExtrasProgressive(city, { lat: placeLat, lon: placeLon, uf: placeUf }, (part, patch) => {
+      if (!alive()) return;
+      if (part === 'complete' && patch) {
+        setExtras(patch);
+        setPending(extrasPendingNone());
+        return;
+      }
+      if (patch) {
+        setExtras((prev) => ({ ...prev, ...patch }));
+      }
+      setPending((prev) => {
+        if (part === 'forecast') return { ...prev, forecast: false };
+        if (part === 'holidays') return { ...prev, holidays: false };
+        if (part === 'quote') return { ...prev, quote: false };
+        if (part === 'meta') return { ...prev, meta: false };
+        if (part === 'alert') return { ...prev, alert: false };
+        if (part === 'bridge') return { ...prev, bridge: false };
+        if (part === 'idea') return { ...prev, idea: false };
+        return prev;
+      });
+    }).catch(() => {
+      if (alive()) setPending(extrasPendingNone());
+    });
+  }, [city, placeLat, placeLon, placeUf]);
+
+  const reloadExtras = useCallback(() => {
+    setExtras(emptyExtras(city));
+    setPending(extrasPendingAll());
+    return startExtras();
+  }, [city, startExtras]);
 
   useEffect(() => {
-    let alive = true;
-    loadExtras(city, prefs)
-      .then((next) => {
-        if (alive && next && next.forecast) setExtras(next);
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (alive) setExtrasReady(true);
-      });
+    startExtras();
     return () => {
-      alive = false;
+      extrasGen.current += 1;
     };
-  }, [city, prefs.lat, prefs.lon, prefs.uf]);
+  }, [startExtras]);
+
+  const onRefresh = useCallback(async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    if (Platform.OS !== 'web') {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    }
+    clearExtrasCache();
+    setSelected(todayISO());
+    try {
+      await Promise.all([
+        resyncNow().catch(() => {}),
+        reloadExtras(),
+      ]);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [refreshing, reloadExtras, resyncNow]);
 
   const sky = extras && extras.forecast && extras.forecast.days ? extras.forecast.days[selected] : null;
   const holiday = extras && extras.holidays ? extras.holidays[selected] : null;
   const tip = planTip(sky);
+  const emptyIdea = emptyIdeaForDate(selected);
 
   const skyLine = useMemo(() => {
     if (holiday) return `Feriado · ${holiday}`;
@@ -94,11 +162,37 @@ export default function HomeScreen() {
   const laterHidden = laterDates.length - laterShown.length;
 
   const aside = greetingAside();
-  const softLine =
-    (extras.quote && extras.quote.text && `“${extras.quote.text}”`) ||
-    (extras.todayBr && extras.todayBr.line) ||
-    aside ||
-    null;
+  const softLine = pending.quote
+    ? null
+    : (extras.quote && extras.quote.text && `“${extras.quote.text}”`) ||
+      (extras.todayBr && extras.todayBr.line) ||
+      aside ||
+      null;
+  const season = seasonAccent(bag && bag.seasonTheme);
+  const milestone = nextMilestone(bag && bag.milestones, todayISO());
+  const until = milestone ? daysUntil(milestone.date, todayISO()) : null;
+  const untilLabel =
+    until === 0 ? 'É hoje' : until === 1 ? 'Falta 1 dia' : until > 0 ? `Faltam ${until} dias` : 'Data nossa';
+  // items já expande repetições (semanal, fins de semana) — events cru marcava dia ocupado como livre.
+  const freeDays = useMemo(() => freeTogetherDays(items, todayISO(), 7).slice(0, 3), [items]);
+  const weekGlance = items
+    .filter((item) => item && item.date >= todayISO())
+    .slice(0, 3);
+  const ideaTitle = extras.dateIdea && extras.dateIdea.title;
+  const ideaVote = ideaTitle && bag && bag.ideaVotes && bag.ideaVotes[ideaTitle];
+
+  const voteIdea = (choice) =>
+    updateBag((prev) => ({
+      ...prev,
+      ideaVotes: {
+        ...(prev.ideaVotes || {}),
+        [ideaTitle]: {
+          ...((prev.ideaVotes && prev.ideaVotes[ideaTitle]) || {}),
+          [who]: choice,
+          [`${who}UpdatedAt`]: Date.now(),
+        },
+      },
+    })).catch(() => {});
 
   if (!who || !coupleCode) return null;
 
@@ -110,11 +204,22 @@ export default function HomeScreen() {
         showsVerticalScrollIndicator={false}
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{ paddingBottom: agendaEmpty ? bottomSafe + 32 : fabClear }}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.roseDark}
+            colors={[colors.roseDark, colors.lilac]}
+            progressBackgroundColor={colors.card}
+            title="Atualizando o cantinho…"
+            titleColor={colors.muted}
+          />
+        }
       >
         {/* 1) Hero — brand + greeting only */}
         <FadeIn>
           <LinearGradient
-            colors={[colors.soft, colors.blush, colors.bg]}
+            colors={[season.wash || colors.soft, colors.blush, colors.bg]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={[styles.hero, compact && styles.heroCompact]}
@@ -132,7 +237,11 @@ export default function HomeScreen() {
                 <Text style={styles.greet} numberOfLines={1}>
                   {greeting()}, {personName(who)}
                 </Text>
-                {softLine ? (
+                {pending.quote ? (
+                  <View style={styles.quoteWait}>
+                    <QuoteLoader />
+                  </View>
+                ) : softLine ? (
                   <Text style={styles.quote} numberOfLines={2}>
                     {softLine}
                   </Text>
@@ -141,7 +250,7 @@ export default function HomeScreen() {
               <CoupleAvatars size={compact ? 40 : 46} />
             </View>
             <View style={[styles.heroRow, compact && styles.heroRowStack]}>
-              <StatusPill synced={synced} code={coupleCode} />
+              <StatusPill synced={synced} code={coupleCode} presenceLabel={presenceLabel} />
               <View
                 style={[styles.heroActions, compact && styles.heroActionsStart]}
                 accessibilityRole="toolbar"
@@ -161,6 +270,25 @@ export default function HomeScreen() {
                     name="information-circle-outline"
                     size={20}
                     color={colors.teal}
+                    accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants"
+                  />
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Cantinho mais"
+                  accessibilityHint="Listas, datas e cápsulas"
+                  hitSlop={8}
+                  style={styles.iconBtn}
+                  onPress={() => {
+                    Haptics.selectionAsync().catch(() => {});
+                    openTogether();
+                  }}
+                >
+                  <Ionicons
+                    name="sparkles-outline"
+                    size={20}
+                    color={colors.roseDark}
                     accessibilityElementsHidden
                     importantForAccessibility="no-hide-descendants"
                   />
@@ -189,8 +317,58 @@ export default function HomeScreen() {
           </LinearGradient>
         </FadeIn>
 
+        {milestone ? (
+          <PressableScale
+            onPress={openTogether}
+            style={styles.glance}
+            accessibilityLabel={`${untilLabel}: ${milestone.title}`}
+            accessibilityHint="Abre o Cantinho+"
+          >
+            <Text style={styles.glanceTitle}>{untilLabel}</Text>
+            <Text style={styles.glanceText} numberOfLines={1}>
+              {milestone.title}
+            </Text>
+          </PressableScale>
+        ) : null}
+
+        {weekGlance.length ? (
+          <View style={styles.glance}>
+            <Text style={styles.glanceTitle}>Esta semana em 1 olhar</Text>
+            {weekGlance.map((item) => (
+              <Pressable
+                key={item.occurrenceKey || item.id}
+                onPress={() => {
+                  if (item.id) markEventSeen(item.id).catch(() => {});
+                  openEventForm({ eventId: item.id, ideaDate: item.date, ideaTitle: item.title });
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`${formatLong(item.date)} · ${item.title}`}
+              >
+                <Text style={styles.glanceText} numberOfLines={1}>
+                  {formatLong(item.date)} · {item.title}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+
+        {freeDays.length ? (
+          <PressableScale
+            onPress={openTogether}
+            style={styles.glance}
+            accessibilityLabel={`Estamos livres? ${freeDays.map((iso) => formatLong(iso)).join(', ')}`}
+            accessibilityHint="Abre o Cantinho+"
+          >
+            <Text style={styles.glanceTitle}>Estamos livres?</Text>
+            <Text style={styles.glanceText} numberOfLines={2}>
+              {freeDays.map((iso) => formatLong(iso)).join(' · ')}
+            </Text>
+          </PressableScale>
+        ) : null}
+
         {/* 2) Week — day picker */}
         <SectionTitle title="Próximos dias" />
+        {pending.forecast ? <WeatherLoader /> : null}
         <WeekStrip
           selected={selected}
           onSelect={setSelected}
@@ -202,48 +380,75 @@ export default function HomeScreen() {
         <FadeIn replayKey={selected}>
           <SectionTitle title={formatLong(selected)} count={selectedItems.length || undefined} />
 
-          {!extrasReady && !sky && !holiday ? (
-            <Shimmer height={56} radius={18} style={{ marginBottom: space.md }} />
-          ) : null}
-
           {agendaEmpty ? (
             <EmptyState
               tone="agenda"
-              icon="heart-outline"
+              icon={emptyIdea.icon}
               title="Ainda sem planos"
-              text="Quando um combina, o outro vê em segundos. Sem pressa — só o de vocês."
-              actionLabel="Combinar o primeiro plano"
-              onAction={() => openEventForm()}
+              text={`Que tal ${emptyIdea.label}? Quando um combina, o outro vê em segundos.`}
+              actionLabel={`Combinar: ${emptyIdea.title}`}
+              onAction={() => openEventForm({ ideaTitle: emptyIdea.title, ideaDate: selected })}
             />
           ) : selectedItems.length ? (
             <View accessibilityRole="list">
               {selectedItems.map((item, index) => (
                 <ListEnter key={item.occurrenceKey} index={index}>
-                  <EventCard item={item} onPress={() => openEventForm({ eventId: item.id })} />
+                  <EventCard item={item} onPress={() => { markEventSeen(item.id).catch(() => {}); openEventForm({ eventId: item.id }); }} />
                 </ListEnter>
               ))}
             </View>
           ) : (
             <EmptyState
-              icon="cafe-outline"
+              icon={emptyIdea.icon}
               title="Dia livre"
-              text={`Nada neste dia. Um cafezinho — ou ${tapVerb.toLowerCase()} em Combinar.`}
-              actionLabel="Combinar neste dia"
-              onAction={() => openEventForm({ ideaDate: selected })}
+              text={`Nada neste dia. Que tal ${emptyIdea.label}?`}
+              actionLabel={`Combinar: ${emptyIdea.title}`}
+              onAction={() => openEventForm({ ideaTitle: emptyIdea.title, ideaDate: selected })}
             />
           )}
 
-          {extrasReady ? (
-            <TodayExtras
-              extras={extras}
-              selected={selected}
-              isToday={selected === todayISO()}
-              skyLine={skyLine}
-              onUseIdea={(title) => openEventForm({ ideaTitle: title, ideaDate: selected })}
-            />
-          ) : (
-            <ExtrasSkeleton />
-          )}
+          {ideaTitle && selected === todayISO() ? (
+            <View style={styles.voteRow}>
+              <Text style={styles.glanceTitle}>Curte a ideia?</Text>
+              <View style={styles.heroActions}>
+                {[
+                  ['like', 'curtir'],
+                  ['pass', 'passar'],
+                ].map(([choice, label]) => {
+                  const on = !!ideaVote && ideaVote[who] === choice;
+                  return (
+                    <PressableScale
+                      key={choice}
+                      style={[styles.voteBtn, on && styles.voteBtnOn]}
+                      accessibilityLabel={`${label} a ideia ${ideaTitle}`}
+                      accessibilityState={{ selected: on }}
+                      onPress={() => voteIdea(choice)}
+                    >
+                      <Text style={[styles.voteText, on && styles.voteTextOn]}>{label}</Text>
+                    </PressableScale>
+                  );
+                })}
+              </View>
+              {ideaVote && ideaVote.elias === 'like' && ideaVote.erica === 'like' ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityHint="Abre o formulário com a ideia"
+                  onPress={() => openEventForm({ ideaTitle, ideaDate: selected })}
+                >
+                  <Text style={[styles.glanceText, styles.matchLink]}>Match! {tapVerb} aqui pra combinar.</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
+
+          <TodayExtras
+            extras={extras}
+            selected={selected}
+            isToday={selected === todayISO()}
+            skyLine={skyLine}
+            pending={pending}
+            onUseIdea={(title) => openEventForm({ ideaTitle: title, ideaDate: selected })}
+          />
         </FadeIn>
 
         {/* 4) Below fold — weekend only when there is agenda */}
@@ -285,7 +490,7 @@ export default function HomeScreen() {
                     ) : dayItems.length ? (
                       dayItems.map((item, index) => (
                         <ListEnter key={item.occurrenceKey} index={index}>
-                          <EventCard item={item} onPress={() => openEventForm({ eventId: item.id })} />
+                          <EventCard item={item} onPress={() => { markEventSeen(item.id).catch(() => {}); openEventForm({ eventId: item.id }); }} />
                         </ListEnter>
                       ))
                     ) : isOpen ? (
@@ -309,7 +514,7 @@ export default function HomeScreen() {
                   <Text style={styles.dayLabel}>{formatLong(iso)}</Text>
                   {dayItems.map((item, index) => (
                     <ListEnter key={item.occurrenceKey} index={index}>
-                      <EventCard item={item} onPress={() => openEventForm({ eventId: item.id })} />
+                      <EventCard item={item} onPress={() => { markEventSeen(item.id).catch(() => {}); openEventForm({ eventId: item.id }); }} />
                     </ListEnter>
                   ))}
                 </View>
@@ -366,6 +571,7 @@ const styles = StyleSheet.create({
   brand: { ...type.title, letterSpacing: -0.5 },
   greet: { ...type.meta, color: colors.roseDark, marginTop: 4, fontWeight: '600' },
   quote: { ...type.meta, marginTop: space.sm, color: colors.muted, flexShrink: 1 },
+  quoteWait: { marginTop: space.sm, marginRight: -8 },
   heroRow: {
     marginTop: space.lg,
     flexDirection: 'row',
@@ -419,4 +625,36 @@ const styles = StyleSheet.create({
   moreLater: { ...type.meta, color: colors.muted, marginBottom: space.lg, fontWeight: '600' },
   fabWrap: { position: 'absolute', zIndex: 20 },
   fabWrapWeb: { elevation: 8 },
+  glance: {
+    backgroundColor: colors.soft,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: space.md,
+    marginBottom: space.md,
+    gap: 4,
+  },
+  glanceTitle: { ...type.caption, color: colors.roseDark, fontWeight: '700' },
+  glanceText: { ...type.meta, color: colors.ink },
+  voteRow: {
+    backgroundColor: colors.blush,
+    borderRadius: radius.md,
+    padding: space.md,
+    marginBottom: space.sm,
+    gap: space.sm,
+  },
+  voteBtn: {
+    backgroundColor: colors.card,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.roseLine,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    minHeight: 40,
+    justifyContent: 'center',
+  },
+  voteBtnOn: { backgroundColor: colors.roseDark, borderColor: colors.roseDark },
+  voteText: { ...type.caption, color: colors.roseDark, fontWeight: '700' },
+  voteTextOn: { color: colors.white },
+  matchLink: { color: colors.roseDark, fontWeight: '700' },
 });

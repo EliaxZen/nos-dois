@@ -1,9 +1,9 @@
-import React, { useMemo, useRef, useState } from 'react';
-import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import { Calendar } from 'react-native-calendars';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useApp } from '../context/AppContext';
-import { addDays, nextWeekday, todayISO } from '../lib/dates';
+import { addDays, isValidISODate, nextWeekday, todayISO } from '../lib/dates';
 import { REPEAT_OPTIONS, normalizeRepeat } from '../lib/options';
 import { colors, personName, radius, space, type } from '../theme';
 import '../ui/calendarLocale';
@@ -11,7 +11,9 @@ import { Screen, useLayout } from '../ui/layout';
 import { FadeIn } from '../ui/motion';
 import NativePicker from '../ui/NativePicker';
 import NativeSwitchRow from '../ui/NativeSwitchRow';
+import ThemedTextInput from '../ui/ThemedTextInput';
 import { Button, Chip, ChipRow } from '../ui/primitives';
+import { softAlert, softConfirm } from '../ui/softDialogBus';
 
 const TITLE_MAX = 120;
 const NOTES_MAX = 500;
@@ -42,6 +44,9 @@ function buildForm(prefs, existing) {
     notifyHour: prefs.notifyHour || '10:00',
     repeat: prefs.defaultRepeat || 'once',
     repeatWeekly: (prefs.defaultRepeat || 'once') === 'weekly',
+    privateDraft: false,
+    comment: '',
+    photoLink: '',
   };
   if (!existing) return base;
   return {
@@ -49,6 +54,9 @@ function buildForm(prefs, existing) {
     ...existing,
     title: String(existing.title || '').slice(0, TITLE_MAX),
     notes: String(existing.notes || '').slice(0, NOTES_MAX),
+    comment: String(existing.comment || '').slice(0, 160),
+    photoLink: String(existing.photoLink || '').slice(0, 300),
+    privateDraft: !!existing.privateDraft,
     repeat: normalizeRepeat(existing),
   };
 }
@@ -70,7 +78,7 @@ function validateForm(form) {
     errors.title = `O título passou de ${TITLE_MAX} caracteres. Encurta um pouco.`;
   }
 
-  if (!form.date || !/^\d{4}-\d{2}-\d{2}$/.test(String(form.date))) {
+  if (!isValidISODate(form.date)) {
     errors.date = 'Escolhe um dia no calendário.';
   }
 
@@ -83,12 +91,23 @@ function validateForm(form) {
     errors.time = 'Marcou “no horário”, mas ainda não tem hora. Preenche ou desliga o aviso.';
   }
 
+  const photoLink = String(form.photoLink || '').trim();
+  if (photoLink && !/^https?:\/\/\S+$/i.test(photoLink)) {
+    errors.photoLink = 'O link precisa começar com https:// (Drive, álbum…). Ou deixa em branco.';
+  }
+
   const notes = String(form.notes || '');
   if (notes.length > NOTES_MAX) {
     errors.notes = `A nota passou de ${NOTES_MAX} caracteres.`;
   }
 
   return errors;
+}
+
+/** Link direto / notificação abre o form sem histórico: volta pra agenda. */
+function leaveForm() {
+  if (router.canGoBack()) router.back();
+  else router.replace('/home');
 }
 
 function FieldError({ message }) {
@@ -101,7 +120,7 @@ function FieldError({ message }) {
 }
 
 export default function EventFormScreen() {
-  const { events, upsertEvent, deleteEvent, who, saving, prefs, synced } = useApp();
+  const { ready, events, upsertEvent, deleteEvent, who, saving, prefs, synced, bag, markEventSeen } = useApp();
   const { width, pad, compact } = useLayout();
   const calWidth = Math.max(260, Math.min(width, 560) - pad * 2 - 32);
   const params = useLocalSearchParams();
@@ -109,8 +128,10 @@ export default function EventFormScreen() {
   const ideaTitle = params.ideaTitle ? String(params.ideaTitle) : undefined;
   const ideaDate = params.ideaDate ? String(params.ideaDate) : undefined;
   const existing = events.find((item) => item.id === eventId);
-  const missingRemote = !!eventId && !existing;
+  const loadingRemote = !!eventId && !existing && !ready;
+  const missingRemote = !!eventId && !existing && ready;
   const busyRef = useRef(false);
+  const formFrom = useRef(existing ? existing.id : null);
 
   const [form, setForm] = useState(() => {
     const next = buildForm(prefs, existing);
@@ -120,6 +141,20 @@ export default function EventFormScreen() {
   });
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
+
+  // Boot/deep link: o plano chega depois do 1º render — preenche o form uma vez, sem pisar em edição.
+  useEffect(() => {
+    if (!existing || formFrom.current === existing.id) return;
+    formFrom.current = existing.id;
+    setForm(buildForm(prefs, existing));
+  }, [existing, prefs]);
+
+  const seenId = existing ? existing.id : null;
+  useEffect(() => {
+    if (seenId) markEventSeen(seenId).catch(() => {});
+    // Só por plano: markEventSeen muda a cada bag novo e re-disparava (loop de gravações).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seenId]);
 
   const set = (key, value) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -153,6 +188,9 @@ export default function EventFormScreen() {
         ...form,
         title: String(form.title).trim().slice(0, TITLE_MAX),
         notes: String(form.notes || '').trim().slice(0, NOTES_MAX),
+        comment: String(form.comment || '').trim().slice(0, 160),
+        photoLink: String(form.photoLink || '').trim().slice(0, 300),
+        privateDraft: !!form.privateDraft,
         time: String(form.time || '').trim(),
         createdBy: existing?.createdBy || who,
         createdAt: existing?.createdAt,
@@ -161,12 +199,12 @@ export default function EventFormScreen() {
         repeatWeekly: repeat === 'weekly',
       });
       if (!synced) {
-        Alert.alert(
+        await softAlert(
           'Guardado neste celular',
           'Sem internet agora — quando voltar, o outro celular vê o plano também.'
         );
       }
-      router.back();
+      leaveForm();
     } catch (error) {
       setFormError((error && error.message) || 'Não salvou. Tenta de novo em alguns segundos.');
     } finally {
@@ -174,28 +212,34 @@ export default function EventFormScreen() {
     }
   };
 
-  const remove = () => {
+  const remove = async () => {
     if (!existing || !existing.id || busyRef.current) return;
-    Alert.alert('Apagar este plano?', 'Os dois deixam de ver ele na agenda. Dá para criar de novo depois.', [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Apagar plano',
-        style: 'destructive',
-        onPress: async () => {
-          if (busyRef.current) return;
-          busyRef.current = true;
-          try {
-            await deleteEvent(existing.id);
-            router.back();
-          } catch (error) {
-            setFormError((error && error.message) || 'Não apagou. Tenta de novo.');
-          } finally {
-            busyRef.current = false;
-          }
-        },
-      },
-    ]);
+    const choice = await softConfirm(
+      'Apagar este plano?',
+      'Os dois deixam de ver ele na agenda. Dá para criar de novo depois — sem drama.',
+      { confirmLabel: 'Apagar plano', cancelLabel: 'Manter', destructive: true }
+    );
+    if (choice !== 'confirm') return;
+    busyRef.current = true;
+    try {
+      await deleteEvent(existing.id);
+      leaveForm();
+    } catch (error) {
+      setFormError((error && error.message) || 'Não apagou. Tenta de novo.');
+    } finally {
+      busyRef.current = false;
+    }
   };
+
+  if (loadingRemote) {
+    return (
+      <Screen scroll>
+        <Text style={styles.lead} accessibilityLiveRegion="polite">
+          Abrindo o plano…
+        </Text>
+      </Screen>
+    );
+  }
 
   if (missingRemote) {
     return (
@@ -205,7 +249,7 @@ export default function EventFormScreen() {
           <Text style={styles.lead}>
             Esse plano pode ter sido apagado no outro celular, ou a agenda ainda não sincronizou.
           </Text>
-          <Button label="Voltar à agenda" icon="arrow-back" onPress={() => router.back()} />
+          <Button label="Voltar à agenda" icon="arrow-back" onPress={leaveForm} />
           <Button
             label="Combinar um plano novo"
             variant="outline"
@@ -245,7 +289,7 @@ export default function EventFormScreen() {
             />
           ))}
         </ChipRow>
-        <TextInput
+        <ThemedTextInput
           value={form.title}
           onChangeText={(value) => set('title', value.slice(0, TITLE_MAX))}
           placeholder="Ex.: domingo juntos, pizza e filme"
@@ -284,14 +328,19 @@ export default function EventFormScreen() {
               [form.date]: { selected: true, selectedColor: colors.rose },
             }}
             theme={{
+              backgroundColor: colors.card,
               calendarBackground: colors.card,
               selectedDayBackgroundColor: colors.rose,
+              selectedDayTextColor: colors.white,
               todayTextColor: colors.rose,
-              arrowColor: colors.teal,
+              arrowColor: colors.roseDark,
               monthTextColor: colors.ink,
               textSectionTitleColor: colors.muted,
               dayTextColor: colors.ink,
               textDisabledColor: colors.border,
+              dotColor: colors.rose,
+              selectedDotColor: colors.white,
+              indicatorColor: colors.rose,
               textDayFontSize: compact ? 14 : 16,
               textDayHeaderFontSize: compact ? 11 : 13,
               textMonthFontSize: compact ? 14 : 16,
@@ -301,7 +350,7 @@ export default function EventFormScreen() {
         </View>
 
         <Text style={styles.label}>Hora (opcional)</Text>
-        <TextInput
+        <ThemedTextInput
           value={form.time}
           onChangeText={(value) => set('time', normalizeTimeInput(value))}
           placeholder="20:00"
@@ -376,7 +425,7 @@ export default function EventFormScreen() {
         />
 
         <Text style={styles.fieldHint}>Nota</Text>
-        <TextInput
+        <ThemedTextInput
           value={form.notes}
           onChangeText={(value) => set('notes', value.slice(0, NOTES_MAX))}
           placeholder="Levar pijama, pedir pizza…"
@@ -390,6 +439,49 @@ export default function EventFormScreen() {
           {String(form.notes || '').length}/{NOTES_MAX}
         </Text>
         <FieldError message={errors.notes} />
+
+        <Text style={styles.fieldHint}>Recadinho curto</Text>
+        <ThemedTextInput
+          value={form.comment}
+          onChangeText={(value) => set('comment', value.slice(0, 160))}
+          placeholder="Levo o vinho…"
+          placeholderTextColor={colors.muted}
+          style={styles.input}
+          maxLength={160}
+          accessibilityLabel="Recadinho curto"
+        />
+
+        <Text style={styles.fieldHint}>Link da foto / memória</Text>
+        <ThemedTextInput
+          value={form.photoLink}
+          onChangeText={(value) => set('photoLink', value.slice(0, 300))}
+          placeholder="https://… (Drive, álbum…)"
+          placeholderTextColor={colors.muted}
+          style={[styles.input, errors.photoLink ? styles.inputError : null]}
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="url"
+          maxLength={300}
+          accessibilityLabel="Link da foto ou memória"
+        />
+        <FieldError message={errors.photoLink} />
+
+        <View style={styles.switchBlock}>
+          <NativeSwitchRow
+            label="Só pra mim (rascunho)"
+            hint="O outro não vê até você desligar"
+            value={!!form.privateDraft}
+            onValueChange={(v) => set('privateDraft', v)}
+          />
+        </View>
+
+        {existing && bag && bag.eventReads && bag.eventReads[existing.id] ? (
+          <Text style={styles.help}>
+            Visto: Elias{' '}
+            {bag.eventReads[existing.id].elias ? '· sim' : '· ainda não'} · Érica{' '}
+            {bag.eventReads[existing.id].erica ? '· sim' : '· ainda não'}
+          </Text>
+        ) : null}
       </View>
 
       {formError ? (

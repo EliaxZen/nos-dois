@@ -59,3 +59,6 @@ phone-test/
 .github/workflows/
 .github-local/
 
+
+# local QA/device audit scratch
+.tmp-*/

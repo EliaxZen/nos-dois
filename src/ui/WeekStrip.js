@@ -44,12 +44,17 @@ export default function WeekStrip({ selected, onSelect, marks = [], weather = {}
               active && styles.active,
             ]}
           >
-            <Text style={[styles.dow, tiny && styles.dowTiny, active && styles.on]} numberOfLines={1}>
+            <Text
+              style={[styles.dow, tiny && styles.dowTiny, active && styles.on]}
+              numberOfLines={1}
+              maxFontSizeMultiplier={1.3}
+            >
               {day.isToday ? 'hoje' : day.dow}
             </Text>
             <Text
               style={[styles.num, tiny && styles.numTiny, active && styles.on, styles.tabular]}
               numberOfLines={1}
+              maxFontSizeMultiplier={1.3}
             >
               {day.num}
             </Text>
@@ -100,9 +105,10 @@ const styles = StyleSheet.create({
   },
   weekend: { backgroundColor: colors.peach, borderColor: colors.border },
   today: { borderColor: colors.rose, backgroundColor: colors.card },
+  // roseDark: texto branco 11px sobre rose dá 3.4:1 (falha AA); roseDark 5.2:1
   active: {
-    backgroundColor: colors.rose,
-    borderColor: colors.rose,
+    backgroundColor: colors.roseDark,
+    borderColor: colors.roseDark,
   },
   dow: { color: colors.muted, fontWeight: '700', fontSize: 11, textTransform: 'lowercase', fontFamily: font },
   dowTiny: { fontSize: 10 },

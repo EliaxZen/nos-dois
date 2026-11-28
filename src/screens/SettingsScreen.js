@@ -1,17 +1,22 @@
-import React, { useState } from 'react';
-import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Share, StyleSheet, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { useApp } from '../context/AppContext';
 import { CITIES } from '../lib/extras';
 import { openInfo } from '../lib/navigate';
 import { lookupCep, requestPreciseLocation } from '../lib/location';
+import { requestNotificationPermission } from '../lib/notifications';
+import { notificationStatusLine } from '../lib/notifyStatus';
+import { checkForOtaUpdate } from '../lib/otaUpdate';
 import { REPEAT_OPTIONS, WEEKEND_OPTIONS } from '../lib/options';
 import { colors, otherPerson, personName, radius, space, type } from '../theme';
 import { Screen, useLayout } from '../ui/layout';
 import { FadeIn, HeartLoader } from '../ui/motion';
 import NativePicker from '../ui/NativePicker';
 import NativeSwitchRow from '../ui/NativeSwitchRow';
+import ThemedTextInput from '../ui/ThemedTextInput';
 import { Avatar, Button, Chip, ChipRow, CoupleAvatars, SettingBlock } from '../ui/primitives';
+import { softAlert, softConfirm, softDialog } from '../ui/softDialogBus';
 
 function formatCep(value) {
   const digits = String(value || '').replace(/\D/g, '').slice(0, 8);
@@ -24,7 +29,22 @@ function GroupLabel({ children }) {
 }
 
 export default function SettingsScreen() {
-  const { who, coupleCode, synced, leaveCouple, chooseWho, city, setCity, prefs, patchPrefs, resyncNow, resetCoupleCode } = useApp();
+  const {
+    who,
+    coupleCode,
+    synced,
+    presenceLabel,
+    leaveCouple,
+    chooseWho,
+    city,
+    setCity,
+    prefs,
+    patchPrefs,
+    resyncNow,
+    resetCoupleCode,
+    testRemindersNow,
+    nudgePartner,
+  } = useApp();
   const { compact } = useLayout();
   const other = otherPerson(who);
   const [copied, setCopied] = useState(false);
@@ -32,32 +52,58 @@ export default function SettingsScreen() {
   const [locating, setLocating] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [resetting, setResetting] = useState(false);
+  const [nudging, setNudging] = useState(false);
+  const [testingNotif, setTestingNotif] = useState(false);
+  const [checkingOta, setCheckingOta] = useState(false);
+  const [notifyLine, setNotifyLine] = useState('');
+  const [notifyOk, setNotifyOk] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    notificationStatusLine()
+      .then((status) => {
+        if (!alive || !status) return;
+        setNotifyLine(status.line || '');
+        setNotifyOk(!!status.ok);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const copy = async () => {
     try {
       await Clipboard.setStringAsync(coupleCode || '');
       setCopied(true);
       setTimeout(() => setCopied(false), 1600);
-    } catch (error) {
-      Alert.alert('Não copiou', 'Anota o código que está na tela.');
+    } catch (_error) {
+      await softAlert('Não copiou', 'Anota o código que está na tela — o amor às vezes falha no Ctrl+C.');
     }
   };
 
-  const leave = () => {
-    Alert.alert('Sair deste espaço?', 'A agenda continua no outro celular. É só entrar de novo com o mesmo código.', [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Sair',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await leaveCouple();
-          } catch (error) {
-            Alert.alert('Não saiu', 'Fecha e abre o app se isso continuar.');
-          }
-        },
-      },
-    ]);
+  const shareCode = async () => {
+    try {
+      await Share.share({
+        message: `Entra no Nós Dois com o código ${coupleCode} — é o cantinho da gente.`,
+      });
+    } catch (_error) {
+      await softAlert('Não compartilhou', 'Copia o código e manda no WhatsApp.');
+    }
+  };
+
+  const leave = async () => {
+    const choice = await softConfirm('Sair deste cantinho?', 'A agenda continua no outro celular. É só entrar de novo com o mesmo código.', {
+      confirmLabel: 'Sair do espaço',
+      cancelLabel: 'Ficar',
+      destructive: true,
+    });
+    if (choice !== 'confirm') return;
+    try {
+      await leaveCouple();
+    } catch (_error) {
+      await softAlert('Não saiu', 'Fecha e abre o app se isso continuar.');
+    }
   };
 
   const resync = async () => {
@@ -65,37 +111,34 @@ export default function SettingsScreen() {
     setSyncing(true);
     try {
       await resyncNow();
-      Alert.alert('Agenda conferida', 'Os dois celulares devem ver os mesmos planos em alguns segundos.');
-    } catch (error) {
-      Alert.alert('Não sincronizou', 'Confere a internet e tenta de novo.');
+      await softAlert('Tudo alinhadinho', 'Os dois celulares devem ver os mesmos planos em alguns segundos.');
+    } catch (_error) {
+      await softAlert('Não sincronizou', 'Confere a internet e tenta de novo — o cantinho espera.');
     } finally {
       setSyncing(false);
     }
   };
 
-  const resetCode = () => {
-    Alert.alert(
-      'Gerar um código novo?',
-      'O código atual não expira. O novo leva os planos deste celular. No outro: Sair do espaço e entrar com o código novo.',
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Gerar novo',
-          onPress: async () => {
-            if (resetting) return;
-            setResetting(true);
-            try {
-              const next = await resetCoupleCode();
-              Alert.alert('Código novo', `Manda ${next} para o outro celular entrar de novo.`);
-            } catch (error) {
-              Alert.alert('Não resetou', 'Tenta de novo com internet.');
-            } finally {
-              setResetting(false);
-            }
-          },
-        },
-      ]
-    );
+  const resetCode = async () => {
+    const choice = await softDialog({
+      title: 'Gerar um código novo?',
+      message:
+        'O código atual não expira. O novo leva os planos deste celular. No outro: sair do espaço e entrar com o código novo.',
+      buttons: [
+        { id: 'cancel', label: 'Deixa como está', role: 'cancel' },
+        { id: 'confirm', label: 'Gerar novo', role: 'primary' },
+      ],
+    });
+    if (choice !== 'confirm' || resetting) return;
+    setResetting(true);
+    try {
+      const next = await resetCoupleCode();
+      await softAlert('Código novinho', `Manda ${next} pro outro celular entrar de novo no cantinho.`);
+    } catch (_error) {
+      await softAlert('Não resetou', 'Tenta de novo com internet.');
+    } finally {
+      setResetting(false);
+    }
   };
 
   return (
@@ -129,15 +172,107 @@ export default function SettingsScreen() {
           {coupleCode}
         </Text>
         <Text style={styles.codeHint}>{synced ? 'Sincronizado agora' : 'Sem internet agora'} · não expira</Text>
+        {presenceLabel ? <Text style={styles.presenceHint}>{presenceLabel}</Text> : null}
       </View>
       <View style={styles.actionStack}>
         <Button label={copied ? 'Código copiado' : 'Copiar código'} icon={copied ? 'checkmark' : 'copy-outline'} variant="outline" onPress={copy} />
+        <Button label="Mandar código" icon="share-outline" variant="outline" onPress={shareCode} />
         <Button
           label={syncing ? 'juntando as agendas…' : 'Sincronizar agora'}
           icon="sync-outline"
           variant="outline"
           loading={syncing}
           onPress={resync}
+        />
+        <Button
+          label={nudging ? 'mandando o toque…' : `Dar um toque ${other.id === 'elias' ? 'no' : 'na'} ${other.name}`}
+          icon="heart-outline"
+          variant="outline"
+          loading={nudging}
+          onPress={async () => {
+            if (nudging) return;
+            setNudging(true);
+            try {
+              const result = await nudgePartner();
+              await softAlert(
+                'Toque a caminho',
+                result && result.pushed
+                  ? `Mandei um aviso direto pro celular d${other.id === 'elias' ? 'o' : 'a'} ${other.name}.`
+                  : `Quando ${other.name} sincronizar (abrir o app ou já estiver com ele aberto), o celular avisa.`
+              );
+            } catch (_error) {
+              await softAlert('Não mandou o toque', 'Confere a internet e tenta de novo.');
+            } finally {
+              setNudging(false);
+            }
+          }}
+        />
+        <Button
+          label={testingNotif ? 'tocando avisos…' : 'Tocar lembretes neste celular'}
+          icon="notifications-outline"
+          variant="outline"
+          loading={testingNotif}
+          onPress={async () => {
+            if (testingNotif) return;
+            setTestingNotif(true);
+            try {
+              const n = await testRemindersNow();
+              const status = await notificationStatusLine();
+              setNotifyLine(status.line || '');
+              setNotifyOk(!!status.ok);
+              await softAlert(
+                n ? 'Avisos neste aparelho' : 'Sem permissão de aviso',
+                n
+                  ? `Toquei ${n} aviso(s) aqui. Isso não chega no outro celular — pra ${other.name}, use o toque.`
+                  : 'Libera notificações do Nós Dois nas configurações do celular.'
+              );
+            } catch (_error) {
+              await softAlert('Não tocou', 'Tenta de novo em alguns segundos.');
+            } finally {
+              setTestingNotif(false);
+            }
+          }}
+        />
+        {!notifyOk ? (
+          <Button
+            label="Liberar avisos neste celular"
+            icon="notifications-circle-outline"
+            variant="outline"
+            onPress={async () => {
+              let ok = false;
+              try {
+                ok = await requestNotificationPermission();
+                const status = await notificationStatusLine();
+                setNotifyLine((status && status.line) || '');
+                setNotifyOk(!!(status && status.ok));
+              } catch (_error) {
+                // segue com o aviso de bloqueado
+              }
+              await softAlert(
+                ok ? 'Avisos liberados' : 'Ainda bloqueado',
+                ok
+                  ? 'Este celular pode receber lembretes e toques.'
+                  : 'Abre as configurações do celular → Apps → Nós Dois → Notificações e libera.'
+              );
+            }}
+          />
+        ) : null}
+        <Button
+          label={checkingOta ? 'procurando carinho novo…' : 'Buscar atualização'}
+          icon="cloud-download-outline"
+          variant="outline"
+          loading={checkingOta}
+          onPress={async () => {
+            if (checkingOta) return;
+            setCheckingOta(true);
+            try {
+              await checkForOtaUpdate({ force: true });
+            } catch (_error) {
+              await softAlert('Não achou atualização', 'Confere a internet e tenta de novo daqui a pouco.');
+            } finally {
+              setCheckingOta(false);
+            }
+          }}
         />
         <Button
           label={resetting ? 'trocando o código…' : 'Gerar novo código'}
@@ -147,6 +282,9 @@ export default function SettingsScreen() {
           onPress={resetCode}
         />
       </View>
+      {notifyLine ? (
+        <Text style={[styles.notifyStatus, !notifyOk && styles.notifyStatusWarn]}>{notifyLine}</Text>
+      ) : null}
 
       <GroupLabel>Lugar e clima</GroupLabel>
       <SettingBlock
@@ -158,7 +296,7 @@ export default function SettingsScreen() {
             : 'CEP, GPS ou uma cidade da lista.'
         }
       >
-        <TextInput
+        <ThemedTextInput
           value={formatCep(cep)}
           onChangeText={setCep}
           placeholder="CEP, ex. 01310-100"
@@ -182,7 +320,7 @@ export default function SettingsScreen() {
                   placeSource: 'cep',
                 });
               } catch (error) {
-                Alert.alert('CEP não achou', (error && error.message) || 'Confere os 8 números.');
+                await softAlert('CEP não achou', (error && error.message) || 'Confere os 8 números.');
               }
             }}
             color={colors.teal}
@@ -199,7 +337,7 @@ export default function SettingsScreen() {
                   new Promise((resolve) => setTimeout(() => resolve(null), 14000)),
                 ]);
                 if (!place) {
-                  Alert.alert('Sem localização', 'Libera o GPS nas permissões do celular.');
+                  await softAlert('Sem localização', 'Libera o GPS nas permissões do celular — a gente puxa a cidade certinha.');
                   return;
                 }
                 setCity(place.name);
@@ -209,8 +347,8 @@ export default function SettingsScreen() {
                   uf: place.uf,
                   placeSource: 'gps',
                 });
-              } catch (error) {
-                Alert.alert('Sem localização', 'Tenta de novo ou usa o CEP.');
+              } catch (_error) {
+                await softAlert('Sem localização', 'Tenta de novo ou usa o CEP — o cantinho continua.');
               } finally {
                 setLocating(false);
               }
@@ -239,7 +377,7 @@ export default function SettingsScreen() {
                     uf: item.uf,
                     placeSource: 'manual',
                   });
-                } catch (error) {
+                } catch (_error) {
                   // cidade fica a anterior
                 }
               }}
@@ -362,7 +500,10 @@ const styles = StyleSheet.create({
   },
   code: { ...type.display, color: colors.white, letterSpacing: 3, textAlign: 'center' },
   codeCompact: { fontSize: 30, lineHeight: 36, letterSpacing: 2 },
-  codeHint: { ...type.meta, marginTop: space.sm, color: colors.okSoft, textAlign: 'center' },
+  codeHint: { ...type.meta, marginTop: space.sm, color: 'rgba(255,255,255,0.82)', textAlign: 'center' },
+  presenceHint: { ...type.meta, marginTop: 4, color: colors.peach, fontWeight: '600', textAlign: 'center' },
+  notifyStatus: { ...type.meta, marginTop: space.sm, color: colors.teal, textAlign: 'center', fontWeight: '600' },
+  notifyStatusWarn: { color: colors.warnInk },
   actionStack: { marginTop: space.md, gap: 0 },
   chips: { marginTop: space.md },
   switchBlock: {

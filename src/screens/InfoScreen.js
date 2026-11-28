@@ -55,6 +55,7 @@ export default function InfoScreen() {
           'Home e planos',
           'Clima e extras',
           'Lembretes',
+          'Avisos no Android',
           'Ajustes',
         ].map((item) => (
           <Text key={item} style={styles.tocItem}>
@@ -108,15 +109,27 @@ export default function InfoScreen() {
 
       <Chapter title="Lembretes">
         <P>
-          Lembretes são locais (expo-notifications), neste aparelho — não é push remoto. Dá para avisar 2 dias antes, 1
-          dia antes, no dia e no horário do plano.
+          Lembretes de planos são locais neste aparelho. O “toque” tenta push remoto quando o outro já abriu o app e
+          liberou avisos; se não der, avisa quando sincronizar. Em Ajustes dá pra ver se os avisos estão liberados aqui.
         </P>
+      </Chapter>
+
+      <Chapter title="Avisos no Android">
+        <Lead>Se o lembrete chega num celular e no outro não:</Lead>
+        <P>
+          1. Ajustes do celular → Apps → Nós Dois → Notificações → tudo liberado (incluindo o canal “Lembretes urgentes”).
+        </P>
+        <P>2. Bateria → sem restrição / sem “otimizar” o Nós Dois (Xiaomi, Samsung e Motorola adoram silenciar app).</P>
+        <P>3. No app: Ajustes → Liberar avisos + Tocar lembretes neste celular (teste local).</P>
+        <Note>
+          Xiaomi/HyperOS: Autostart ligado + sem economia agressiva. Samsung: Coloque o app em “Sem limite” na bateria.
+        </Note>
       </Chapter>
 
       <Chapter title="Ajustes">
         <P>
-          Em Ajustes ficam o código, sincronizar, gerar código novo, cidade do clima, o que conta como fim de semana e os
-          padrões dos planos novos. Passar o celular para a outra pessoa só troca quem está neste aparelho.
+          Em Ajustes ficam o código, mandar código, sincronizar, toque, buscar atualização, cidade do clima e padrões dos
+          planos. O ícone de brilho na Home abre o Cantinho+ (listas, datas, cápsulas…).
         </P>
       </Chapter>
 

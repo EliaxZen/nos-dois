@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, {
+  cancelAnimation,
   Easing,
   FadeInDown,
   useAnimatedStyle,
@@ -41,6 +42,7 @@ export function PressableScale({
     <Pressable
       {...rest}
       accessibilityRole={accessibilityRole}
+      accessibilityState={{ disabled: !!disabled, ...(rest.accessibilityState || {}) }}
       disabled={disabled}
       {...(Platform.OS === 'web' ? { dataSet: { focusable: 'true', ...(rest.dataSet || {}) } } : null)}
       style={(state) => [
@@ -49,10 +51,10 @@ export function PressableScale({
         typeof style === 'function' ? style(state) : style,
         webPressStyle(state, disabled),
       ]}
-      onPress={() => {
+      onPress={(event) => {
         if (!onPress) return;
         try {
-          onPress();
+          onPress(event);
         } catch (_error) {
           // clique não pode derrubar a tela
         }
@@ -128,7 +130,7 @@ export function Shimmer({ height = 64, width = '100%', radius = 16, style }) {
         false
       )
     );
-    return undefined;
+    return () => cancelAnimation(opacity);
   }, [opacity, reduce]);
 
   const anim = useAnimatedStyle(() => ({ opacity: opacity.get() }));
@@ -145,6 +147,8 @@ export function Shimmer({ height = 64, width = '100%', radius = 16, style }) {
         anim,
         style,
       ]}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
     />
   );
 }
@@ -177,7 +181,7 @@ export function FloatBreath({ children, style, distance = 5, duration = 2400 }) 
         false
       )
     );
-    return undefined;
+    return () => cancelAnimation(y);
   }, [distance, duration, reduce, y]);
 
   const anim = useAnimatedStyle(() => ({
@@ -207,7 +211,7 @@ export function PulseDot({ color = colors.teal, size = 8 }) {
         false
       )
     );
-    return undefined;
+    return () => cancelAnimation(scale);
   }, [reduce, scale]);
 
   const anim = useAnimatedStyle(() => ({
@@ -262,7 +266,11 @@ function BouncyHeart({ delay, size, color }) {
         )
       );
     }, delay);
-    return () => clearTimeout(start);
+    return () => {
+      clearTimeout(start);
+      cancelAnimation(y);
+      cancelAnimation(opacity);
+    };
   }, [delay, opacity, reduce, y]);
 
   const anim = useAnimatedStyle(() => ({
@@ -281,6 +289,10 @@ export function HeartLoader({ size = 14, color = colors.rose, mono = false }) {
   const palette = mono && color ? [color, color, color] : [colors.lilac, colors.rose, colors.gold];
   return (
     <View
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel="Carregando"
+      accessibilityState={{ busy: true }}
       style={{
         flexDirection: 'row',
         alignItems: 'center',

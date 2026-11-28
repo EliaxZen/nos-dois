@@ -44,7 +44,8 @@ export function explainCoupleCode(raw) {
 
 export function explainPairNetworkError(err, otherName) {
   const raw = (err && err.message) || '';
-  if (/rede|network|offline|fetch|timeout|timed out|Failed to fetch/i.test(raw)) {
+  // AbortError do fetchJson (timeout) chegava cru: "This operation was aborted"
+  if (/rede|network|offline|fetch|timeout|timed out|abort/i.test(raw)) {
     return `Sem internet agora. Conecta e tenta de novo — o código de ${otherName || 'vocês'} não muda.`;
   }
   if (/6 caract/i.test(raw)) {

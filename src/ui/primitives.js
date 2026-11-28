@@ -24,7 +24,12 @@ export function Avatar({ personId, size = 42 }) {
         borderColor: colors.white,
       }}
     >
-      <Text style={{ color: colors.white, fontWeight: '700', fontFamily: font, fontSize: size * 0.42 }}>{person.initial}</Text>
+      <Text
+        maxFontSizeMultiplier={1.2}
+        style={{ color: colors.white, fontWeight: '700', fontFamily: font, fontSize: size * 0.42 }}
+      >
+        {person.initial}
+      </Text>
     </View>
   );
 }
@@ -33,7 +38,12 @@ export function CoupleAvatars({ size = 44 }) {
   const heart = Math.max(16, Math.round(size * 0.42));
   return (
     <SettleIn>
-      <View style={[styles.couple, { paddingBottom: 4 }]} accessibilityLabel="Elias e Érica">
+      <View
+        style={[styles.couple, { paddingBottom: 4 }]}
+        accessible
+        accessibilityRole="image"
+        accessibilityLabel="Elias e Érica"
+      >
         <SettleIn delay={40}>
           <Avatar personId="elias" size={size} />
         </SettleIn>
@@ -60,10 +70,15 @@ export function CoupleAvatars({ size = 44 }) {
   );
 }
 
-export function Chip({ label, active, onPress, color = colors.teal, full }) {
+// `full` is read by ChipRow via child.props, not here.
+export function Chip({ label, active, onPress, color = colors.teal, accessibilityHint }) {
   return (
     <Pressable
       onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={typeof label === 'string' ? label : undefined}
+      accessibilityHint={accessibilityHint}
+      accessibilityState={{ selected: !!active }}
       style={[
         styles.chip,
         active && { backgroundColor: color, borderColor: color },
@@ -76,14 +91,16 @@ export function Chip({ label, active, onPress, color = colors.teal, full }) {
   );
 }
 
-export function ChipRow({ children, style }) {
+export function ChipRow({ children, style, columns }) {
   const items = React.Children.toArray(children).filter(Boolean);
+  const cols = columns || (items.length === 3 ? 3 : 2);
+  const cellStyle = { width: `${100 / cols}%`, padding: 4 };
   return (
     <View style={[styles.chipRow, style]}>
       {items.map((child, index) => (
         <View
           key={child.key || index}
-          style={child.props && child.props.full ? styles.chipCellFull : styles.chipCell}
+          style={child.props && child.props.full ? styles.chipCellFull : cellStyle}
         >
           {child}
         </View>
@@ -99,7 +116,7 @@ export function SectionTitle({ title, count }) {
         {title}
       </Text>
       {count != null ? (
-        <View style={styles.sectionBadge} accessibilityLabel={`${count} planos`}>
+        <View style={styles.sectionBadge} accessible accessibilityLabel={`${count} planos`}>
           <Text style={styles.sectionCount}>{count}</Text>
         </View>
       ) : null}
@@ -135,6 +152,8 @@ export function Button({ label, onPress, variant = 'primary', loading, icon }) {
     <PressableScale
       onPress={onPress}
       disabled={busy}
+      accessibilityLabel={label}
+      accessibilityState={{ busy }}
       center
       style={[
         styles.button,
@@ -160,23 +179,30 @@ export function Button({ label, onPress, variant = 'primary', loading, icon }) {
   );
 }
 
-export function StatusPill({ synced, code }) {
-  const label = synced ? `Juntos, sincronizado, código ${code}` : `Sem internet, código ${code}`;
+export function StatusPill({ synced, code, presenceLabel }) {
+  const live = presenceLabel || null;
+  const partnerHere = !!(live && /agora/.test(live));
+  const label = synced
+    ? `Juntos, sincronizado, código ${code}${live ? `, ${live}` : ''}`
+    : `Sem internet, código ${code}`;
+  const bg = !synced ? colors.warnSoft : partnerHere ? colors.okSoft : colors.soft;
+  const fg = !synced ? colors.warnInk : partnerHere ? colors.teal : colors.muted;
+  const dot = !synced ? colors.gold : colors.teal;
   return (
     <View
       accessible
       accessibilityRole="text"
       accessibilityLabel={label}
-      style={[styles.pill, { backgroundColor: synced ? colors.okSoft : colors.warnSoft }]}
+      style={[styles.pill, { backgroundColor: bg }]}
     >
-      <PulseDot color={synced ? colors.teal : colors.gold} />
+      <PulseDot color={dot} />
       <Text
-        style={[styles.pillText, { color: synced ? colors.teal : colors.warnInk }]}
+        style={[styles.pillText, { color: fg }]}
         numberOfLines={1}
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
       >
-        {synced ? `juntos · ${code}` : `sem internet · ${code}`}
+        {synced ? (live ? live : `juntos · ${code}`) : `sem internet · ${code}`}
       </Text>
     </View>
   );

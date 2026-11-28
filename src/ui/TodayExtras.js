@@ -3,33 +3,53 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { formatLong } from '../lib/dates';
 import { colors, radius, space, type } from '../theme';
+import { AlertLoader, BridgeLoader, IdeaLoader, MetaLoader } from './CuteLoaders';
 import { PressableScale } from './motion';
 
 /**
- * Um só momento visual sob o dia: alerta (se houver), um fio de contexto,
- * e no máximo uma ideia íntima — sem tag cloud de pills.
+ * Um só momento visual sob o dia — cada fatia com loading próprio.
  */
-export default function TodayExtras({ extras, selected, isToday, onUseIdea, skyLine }) {
-  if (!extras && !skyLine) return null;
-
+export default function TodayExtras({ extras, selected, isToday, onUseIdea, skyLine, pending }) {
+  const wait = pending || {};
   const sun = extras && extras.sun;
   const selectedSun = extras && extras.forecast && extras.forecast.days ? extras.forecast.days[selected] : null;
   const sunrise = isToday ? sun && sun.sunrise : selectedSun && selectedSun.sunrise;
   const sunset = isToday ? sun && sun.sunset : selectedSun && selectedSun.sunset;
 
   const metaBits = [];
-  if (skyLine) metaBits.push(skyLine);
-  if (sunrise || sunset) metaBits.push(`${sunrise || '—'} → ${sunset || '—'}`);
-  if (extras && extras.air) metaBits.push(`${extras.air.label} ${extras.air.aqi}`);
-  const metaLine = metaBits.slice(0, 2).join(' · ');
+  if (skyLine) {
+    // Sem a dica longa — ela já aparece no card da ideia / ocupa a linha.
+    const shortSky = String(skyLine)
+      .split(' · ')
+      .filter((part) => part && part.length <= 28 && !part.includes(':'))
+      .slice(0, 3)
+      .join(' · ');
+    if (shortSky) metaBits.push(shortSky);
+  }
+  if (!wait.meta && (sunrise || sunset)) metaBits.push(`${sunrise || '—'} → ${sunset || '—'}`);
+  if (!wait.meta && extras && extras.air) metaBits.push(`${extras.air.label} ${extras.air.aqi}`);
+  const metaLine = metaBits.slice(0, 3).join(' · ');
 
-  const hasAlert = !!(extras && extras.alert);
-  const hasBridge = !!(extras && extras.longWeekend);
-  const hasIdea = !!(extras && extras.dateIdea);
-  if (!hasAlert && !hasBridge && !hasIdea && !metaLine) return null;
+  const hasAlert = !wait.alert && !!(extras && extras.alert);
+  const hasBridge = !wait.bridge && !!(extras && extras.longWeekend);
+  const hasIdea = !wait.idea && !!(extras && extras.dateIdea);
+  const showMetaLine = !wait.meta && !!metaLine;
+
+  const anything =
+    wait.alert ||
+    wait.bridge ||
+    wait.meta ||
+    wait.idea ||
+    hasAlert ||
+    hasBridge ||
+    hasIdea ||
+    showMetaLine;
+
+  if (!anything) return null;
 
   return (
     <View style={styles.wrap}>
+      {wait.alert ? <AlertLoader /> : null}
       {hasAlert ? (
         <View
           style={[styles.row, styles.alert]}
@@ -50,6 +70,7 @@ export default function TodayExtras({ extras, selected, isToday, onUseIdea, skyL
         </View>
       ) : null}
 
+      {wait.bridge ? <BridgeLoader /> : null}
       {hasBridge ? (
         <Text style={styles.bridge} numberOfLines={2}>
           {extras.longWeekend.current ? 'Fim de semana prolongado' : 'Feriado em ponte'}
@@ -58,8 +79,10 @@ export default function TodayExtras({ extras, selected, isToday, onUseIdea, skyL
         </Text>
       ) : null}
 
-      {metaLine && !hasIdea ? <Text style={styles.meta}>{metaLine}</Text> : null}
+      {wait.meta ? <MetaLoader /> : null}
+      {showMetaLine && !hasIdea && !wait.idea ? <Text style={styles.meta}>{metaLine}</Text> : null}
 
+      {wait.idea ? <IdeaLoader /> : null}
       {hasIdea ? (
         <View style={styles.idea}>
           <View style={styles.ideaBody}>
@@ -71,8 +94,8 @@ export default function TodayExtras({ extras, selected, isToday, onUseIdea, skyL
                 {extras.dateIdea.why}
               </Text>
             ) : null}
-            {metaLine ? (
-              <Text style={styles.ideaMeta} numberOfLines={1}>
+            {showMetaLine ? (
+              <Text style={styles.ideaMeta} numberOfLines={2}>
                 {metaLine}
               </Text>
             ) : null}
@@ -122,9 +145,10 @@ const styles = StyleSheet.create({
   ideaMeta: { ...type.caption, color: colors.teal, marginTop: 4, fontWeight: '600' },
   ideaBtn: {
     backgroundColor: colors.roseDark,
-    borderRadius: radius.pill,
-    paddingHorizontal: space.md,
-    minHeight: 40,
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    minHeight: 44,
     justifyContent: 'center',
   },
   ideaBtnText: { ...type.caption, color: colors.white, fontWeight: '700' },

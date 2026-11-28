@@ -1,18 +1,38 @@
 import assert from 'node:assert/strict';
-import { addDays, addMonths, atLocal, dayMeta, expandOccurrences, formatLong, getWeekendISOs, nextDays, parseISODate, todayISO, toISODate, visibleItems, weekendPair } from '../src/lib/dates.js';
+import { Platform } from 'react-native';
+import { __calls as notifCalls } from './shims/expo-notifications.mjs';
+import { addDays, addMonths, atLocal, dayMeta, daysBetween, expandOccurrences, formatLong, getWeekendISOs, nextDays, parseISODate, todayISO, toISODate, visibleItems, weekendPair } from '../src/lib/dates.js';
 import { CITIES, describeWeather, loadExtras, planTip } from '../src/lib/extras.js';
 import { coupleDocId, createCoupleCode, normalizeCoupleCode, uid } from '../src/lib/ids.js';
 import { citySlug, lookupCep } from '../src/lib/location.js';
-import { buildNotificationJobs } from '../src/lib/notifications.js';
+import { emptyIdeaForDate } from '../src/lib/emptyIdeas.js';
+import { buildNotificationJobs, syncNotifications } from '../src/lib/notifications.js';
+import { formatSeenAgo, isOnline, presenceLine, shouldAnnouncePing } from '../src/lib/presence.js';
+import { explainCoupleCode, explainPairNetworkError } from '../src/lib/pairCode.js';
+import { questionForDate } from '../src/lib/dailyQuestions.js';
+import { seasonAccent } from '../src/lib/seasonTheme.js';
+import { daysUntil, markRemovedListItems, mergeBag, newMilestone, nextMilestone } from '../src/lib/coupleBag.js';
+import { freeTogetherDays } from '../src/lib/freeSlots.js';
+import { eventsToIcs } from '../src/lib/ics.js';
 import { DEFAULT_PREFS, mergePrefs, normalizeRepeat, REPEAT_OPTIONS, repeatLabel } from '../src/lib/options.js';
 import { asArray, asObject, fetchJson, parseJson, runSafe, runSafeAsync } from '../src/lib/safe.js';
-import { mergeStates } from '../src/lib/sync.js';
+import { copyCouple, mergeStates, patchBag, resyncCouple, saveEvent } from '../src/lib/sync.js';
 import { colors, otherPerson, people, personColor, personName } from '../src/theme/index.js';
 
 const results = [];
 
 function test(name, fn) {
   return { name, fn };
+}
+
+/** Teste que depende de internet: offline/lento vira "skip", não FAIL. NET=0 pula todos. */
+function netTest(name, fn) {
+  return { name, fn, net: true };
+}
+
+function isNetworkError(error) {
+  const text = `${(error && error.name) || ''} ${(error && error.message) || ''} ${(error && error.cause && error.cause.code) || ''}`;
+  return /abort|fetch failed|network|ENOTFOUND|ECONNRE|ETIMEDOUT|EAI_AGAIN|http 5\d\d|http 429/i.test(text);
 }
 
 function fail(message) {
@@ -49,7 +69,7 @@ const cases = [
     assert.equal(value, 'fallback');
   }),
 
-  test('fetchJson: 404 com empty não explode', async () => {
+  netTest('fetchJson: 404 com empty não explode', async () => {
     const data = await fetchJson('https://brasilapi.com.br/api/cep/v2/00000000', { empty: null, timeoutMs: 8000 });
     assert.equal(data, null);
   }),
@@ -157,7 +177,7 @@ const cases = [
     assert.ok(CITIES.some((item) => item.name === 'São Paulo' && !item.coastal));
   }),
 
-  test('CEP válido da Paulista vira São Paulo', async () => {
+  netTest('CEP válido da Paulista vira São Paulo', async () => {
     const place = await lookupCep('01310-100');
     assert.equal(place.name, 'São Paulo');
     assert.equal(place.uf, 'SP');
@@ -180,7 +200,7 @@ const cases = [
     assert.equal(otherPerson('elias').name, 'Érica');
   }),
 
-  test('loadExtras São Paulo: clima, feriado, lua, sol, ar, ideia', async () => {
+  netTest('loadExtras São Paulo: clima, feriado, lua, sol, ar, ideia', async () => {
     const extras = await loadExtras('São Paulo', { lat: -23.55, lon: -46.63, uf: 'SP' });
     assert.ok(extras.forecast && extras.forecast.days);
     const today = Object.keys(extras.forecast.days)[0];
@@ -195,7 +215,7 @@ const cases = [
     assert.equal(extras.waves, null);
   }),
 
-  test('loadExtras Rio: ondas do litoral', async () => {
+  netTest('loadExtras Rio: ondas do litoral', async () => {
     const extras = await loadExtras('Rio de Janeiro', { lat: -22.91, lon: -43.17, uf: 'RJ' });
     assert.ok(extras.place && extras.place.coastal);
     if (extras.waves) {
@@ -203,7 +223,7 @@ const cases = [
     }
   }),
 
-  test('APIs públicas respondem', async () => {
+  netTest('APIs públicas respondem', async () => {
     const weather = await fetchJson(
       'https://api.open-meteo.com/v1/forecast?latitude=-23.55&longitude=-46.63&daily=weather_code&timezone=America%2FSao_Paulo&forecast_days=1',
       { timeoutMs: 10000, empty: {} }
@@ -231,11 +251,14 @@ const cases = [
     const sun = await fetchJson('https://sunandmoon.app/api/sun/sao-paulo?date=2026-10-31', { timeoutMs: 10000, empty: {} });
     assert.ok(sun.sun && sun.sun.sunrise);
 
-    const alerts = await fetchJson('https://radarmeteorologico.com.br/api/v1/alertas?uf=SP', { timeoutMs: 10000, empty: {} });
+    const alerts = await fetchJson('https://radarmeteorologico.com.br/api/v1/alertas?uf=SP', {
+      timeoutMs: 15000,
+      empty: {},
+    });
     assert.ok(alerts && (Array.isArray(alerts.alertas) || alerts.total != null));
   }),
 
-  test('MantleDB do casal responde', async () => {
+  netTest('MantleDB do casal responde', async () => {
     const data = await fetchJson('https://mantledb.sh/v2/nosdois-eliaserica-agenda/PING01', { timeoutMs: 10000, empty: {} });
     assert.equal(typeof data === 'object', true);
   }),
@@ -278,6 +301,7 @@ const cases = [
           date: '2026-11-01',
           time: '20:00',
           forWho: 'erica',
+          createdBy: 'elias',
           notifyOnDay: true,
           notifyDayBefore: true,
           notifyTwoDaysBefore: true,
@@ -291,12 +315,81 @@ const cases = [
     );
     const kinds = jobs.map((job) => job.kind).sort();
     assert.deepEqual(kinds, ['atTime', 'dayBefore', 'onDay', 'twoDays']);
-    assert.ok(jobs.every((job) => job.title === 'Nós Dois'));
-    assert.ok(jobs.some((job) => job.body === 'Agora: Café'));
-    assert.ok(jobs.some((job) => job.body === 'Hoje: Café às 20:00'));
-    assert.ok(jobs.some((job) => job.body === 'Amanhã: Café às 20:00'));
-    assert.ok(jobs.some((job) => job.body === 'Daqui 2 dias: Café às 20:00'));
+    assert.ok(jobs.every((job) => job.title === 'Nós Dois · Café'));
+    assert.ok(jobs.some((job) => job.body === 'Chegou a hora · Elias combinou'));
+    assert.ok(jobs.some((job) => job.body === 'É hoje · 20:00 · Elias combinou'));
+    assert.ok(jobs.some((job) => job.body === 'Amanhã é o dia · 20:00 · Elias combinou'));
+    assert.ok(jobs.some((job) => job.body === 'Daqui 2 dias · 20:00 · Elias combinou'));
     assert.ok(jobs.every((job) => job.when.getTime() > now));
+  }),
+
+  test('presença: online, visto há pouco e linha do casal', () => {
+    const now = Date.now();
+    assert.equal(isOnline({ lastSeenAt: now, onlineUntil: now + 10_000 }, now), true);
+    assert.equal(isOnline({ lastSeenAt: now - 120_000, onlineUntil: now - 1000 }, now), false);
+    assert.equal(formatSeenAgo({ lastSeenAt: now, onlineUntil: now + 10_000 }, now), 'aqui agora');
+    assert.ok(/há 5 min/.test(formatSeenAgo({ lastSeenAt: now - 5 * 60_000, onlineUntil: now - 1000 }, now)));
+    assert.equal(
+      presenceLine('elias', {
+        elias: { lastSeenAt: now, onlineUntil: now + 10_000 },
+        erica: { lastSeenAt: now, onlineUntil: now + 10_000 },
+      }, now),
+      'os dois aqui agora'
+    );
+  }),
+
+  test('merge: presença, ping e push token não se perdem', () => {
+    const merged = mergeStates(
+      {
+        events: [{ id: '1', title: 'a', updatedAt: 2 }],
+        deletedIds: [],
+        presence: { elias: { lastSeenAt: 100, onlineUntil: 200 } },
+        pushTokens: { elias: { token: 'tok-e', updatedAt: 50 } },
+        ping: { id: 'p1', from: 'elias', at: 50 },
+        updatedAt: 2,
+      },
+      {
+        events: [{ id: '1', title: 'a', updatedAt: 1 }],
+        deletedIds: [],
+        presence: { erica: { lastSeenAt: 300, onlineUntil: 400 }, elias: { lastSeenAt: 90, onlineUntil: 190 } },
+        pushTokens: { erica: { token: 'tok-r', updatedAt: 80 }, elias: { token: 'tok-old', updatedAt: 10 } },
+        ping: { id: 'p2', from: 'erica', at: 80 },
+        updatedAt: 3,
+      }
+    );
+    assert.equal(merged.presence.elias.lastSeenAt, 100);
+    assert.equal(merged.presence.erica.lastSeenAt, 300);
+    assert.equal(merged.pushTokens.elias.token, 'tok-e');
+    assert.equal(merged.pushTokens.erica.token, 'tok-r');
+    assert.equal(merged.ping.id, 'p2');
+  }),
+
+  test('bag: milestone, livres e ics', () => {
+    const bag = mergeBag(
+      { milestones: [newMilestone({ title: 'A', date: '2099-01-01' })] },
+      { milestones: [newMilestone({ title: 'B', date: '2099-02-01' })] }
+    );
+    assert.equal(bag.milestones.length, 2);
+    const next = nextMilestone(bag.milestones, '2026-11-06');
+    assert.ok(next && next.date);
+    assert.ok(daysUntil('2026-11-08', '2026-11-06') === 2);
+    const free = freeTogetherDays(
+      [{ id: '1', date: '2026-11-06', forWho: 'ambos' }],
+      '2026-11-06',
+      3
+    );
+    assert.ok(!free.includes('2026-11-06'));
+    assert.ok(free.includes('2026-11-07'));
+    const ics = eventsToIcs([{ id: 'x', date: '2026-11-10', title: 'Pizza', time: '20:00' }]);
+    assert.ok(ics.includes('BEGIN:VEVENT'));
+    assert.ok(ics.includes('Pizza'));
+  }),
+
+  test('empty idea: estável por dia e com título pra pré-preencher', () => {
+    const a = emptyIdeaForDate('2026-11-06');
+    const b = emptyIdeaForDate('2026-11-06');
+    assert.equal(a.title, b.title);
+    assert.ok(a.title && a.label && a.icon);
   }),
 
   test('notificações: flags off e horário já passou', () => {
@@ -335,7 +428,8 @@ const cases = [
     );
     assert.ok(jobs.length >= 3);
     assert.ok(jobs.every((job) => job.kind === 'onDay'));
-    assert.ok(jobs.every((job) => /Almoço/.test(job.body)));
+    assert.ok(jobs.every((job) => job.title === 'Nós Dois · Almoço'));
+    assert.ok(jobs.every((job) => /Elias combinou/.test(job.body)));
   }),
 
   test('merge: last-write-wins e tombstone de delete', () => {
@@ -401,7 +495,9 @@ const cases = [
     assert.equal(mergePrefs({ defaultRepeat: 1 }).defaultRepeat, 1);
   }),
 
-  test('MantleDB: grava e lê um plano de teste', async () => {
+  // grava na nuvem real do casal: só roda com NET_WRITE=1
+  netTest('MantleDB: grava e lê um plano de teste', async () => {
+    if (process.env.NET_WRITE !== '1') return 'skip';
     const doc = `TEST${Date.now().toString(36).slice(-6).toUpperCase()}`;
     const payload = {
       events: [{ id: 'unit1', title: 'Ping unit', date: '2026-11-02', updatedAt: Date.now() }],
@@ -423,24 +519,279 @@ const cases = [
     const events = asArray(read && read.events);
     assert.ok(events.some((item) => item && item.id === 'unit1' && item.title === 'Ping unit'));
   }),
+
+  test('recorrência: série antiga não fica presa no passado', () => {
+    const today = todayISO();
+    const daily = expandOccurrences({ date: addDays(today, -400), repeat: 'daily' }, 5);
+    assert.equal(daily[0], today);
+    const every2 = expandOccurrences({ date: addDays(today, -401), repeat: 'every2days' }, 10);
+    assert.ok(every2[0] >= today);
+    assert.equal(daysBetween(addDays(today, -401), every2[0]) % 2, 0);
+    const weekly = expandOccurrences({ date: addDays(today, -3000), repeat: 'weekly' }, 14);
+    assert.ok(weekly.length >= 2 && weekly[0] >= today);
+    assert.equal(daysBetween(addDays(today, -3000), weekly[0]) % 7, 0);
+  }),
+
+  test('recorrência: mensal dia 31 não encolhe pra 28 depois de fevereiro', () => {
+    const start = `${Number(todayISO().slice(0, 4)) - 1}-01-31`;
+    const monthly = expandOccurrences({ date: start, repeat: 'monthly' }, 400);
+    assert.ok(monthly.length >= 10);
+    const long = monthly.filter((iso) => [1, 3, 5, 7, 8, 10, 12].includes(Number(iso.slice(5, 7))));
+    assert.ok(long.length >= 5);
+    assert.ok(long.every((iso) => iso.endsWith('-31')));
+  }),
+
+  test('recorrência: fim de semana começando num domingo não inclui o sábado antes', () => {
+    let sunday = addDays(todayISO(), 7);
+    while (parseISODate(sunday).getDay() !== 0) sunday = addDays(sunday, 1);
+    const dates = expandOccurrences({ date: sunday, repeat: 'weekends' }, 30);
+    assert.equal(dates[0], sunday);
+    assert.equal(dates[1], addDays(sunday, 6));
+    assert.deepEqual(expandOccurrences({ date: '2026-13-01', repeat: 'daily' }), []);
+  }),
+
+  test('daysBetween: virada de mês, ano e sinal', () => {
+    assert.equal(daysBetween('2026-10-31', '2026-11-01'), 1);
+    assert.equal(daysBetween('2026-02-21', '2026-02-22'), 1);
+    assert.equal(daysBetween('2026-01-01', '2027-01-01'), 365);
+    assert.equal(daysBetween('2026-11-08', '2026-11-06'), -2);
+  }),
+
+  test('notificações: data quebrada não toca hoje', () => {
+    const now = new Date(2026, 10, 1, 8, 0, 0, 0).getTime();
+    const jobs = buildNotificationJobs([{ id: 'z', title: 'x', date: '2026-02-30', notifyOnDay: true }], now);
+    assert.equal(jobs.length, 0);
+  }),
+
+  test('notificações: sync em fila não intercala cancel/schedule', async () => {
+    const prevOS = Platform.OS;
+    Platform.OS = 'android';
+    try {
+      notifCalls.length = 0;
+      const date = addDays(todayISO(), 3);
+      await Promise.all([
+        syncNotifications([{ id: 'a', title: 'A', date, notifyOnDay: true }]),
+        syncNotifications([{ id: 'b', title: 'B', date, notifyOnDay: true }]),
+      ]);
+      assert.deepEqual(notifCalls, ['cancel', 'schedule:Nós Dois · A', 'cancel', 'schedule:Nós Dois · B']);
+    } finally {
+      Platform.OS = prevOS;
+    }
+  }),
+
+  test('presença: minuto não arredonda pra cima e ping velho/visto não toca', () => {
+    const now = Date.now();
+    assert.equal(formatSeenAgo({ lastSeenAt: now - 59.6 * 60_000 }, now), 'há 59 min');
+    assert.equal(formatSeenAgo({ lastSeenAt: now - 23.6 * 3600_000 }, now), 'há 23 h');
+    const ping = { id: 'p', from: 'erica', at: now - 1000 };
+    assert.equal(shouldAnnouncePing(ping, 'elias', new Set(), now), true);
+    assert.equal(shouldAnnouncePing(ping, 'erica', new Set(), now), false);
+    assert.equal(shouldAnnouncePing(ping, 'elias', new Set(['p']), now), false);
+    assert.equal(shouldAnnouncePing({ ...ping, at: now - 2 * 86400_000 }, 'elias', new Set(), now), false);
+    assert.equal(shouldAnnouncePing(null, 'elias', new Set(), now), false);
+  }),
+
+  test('pairCode: valida código e timeout vira "sem internet"', () => {
+    assert.equal(explainCoupleCode('').ok, false);
+    assert.match(explainCoupleCode('abc').message, /faltam 3/);
+    assert.equal(explainCoupleCode('abc-def-g').ok, false);
+    assert.deepEqual(explainCoupleCode(' abc def '), { ok: true, code: 'ABC-DEF', message: '' });
+    assert.match(explainPairNetworkError({ message: 'This operation was aborted' }, 'Érica'), /Sem internet/);
+    assert.match(explainPairNetworkError({ message: 'Network request failed' }), /Sem internet/);
+    assert.match(explainPairNetworkError(null, 'Érica'), /Érica/);
+  }),
+
+  test('livres: plano semanal "ambos" ocupa as semanas seguintes', () => {
+    const today = todayISO();
+    const free = freeTogetherDays([{ id: 'w', date: today, forWho: 'ambos', repeat: 'weekly' }], today, 15);
+    assert.ok(!free.includes(today));
+    assert.ok(!free.includes(addDays(today, 7)));
+    assert.ok(!free.includes(addDays(today, 14)));
+    assert.ok(free.includes(addDays(today, 1)));
+    const solo = freeTogetherDays([{ id: 's', date: today, forWho: 'elias', repeat: 'daily' }], today, 3);
+    assert.equal(solo.length, 3);
+  }),
+
+  test('ics: escapa texto, DTSTAMP e RRULE', () => {
+    const ics = eventsToIcs(
+      [
+        { id: 'x', date: '2026-11-10', title: 'Pizza, vinho; filme', notes: 'linha1\nlinha2', repeat: 'weekly' },
+        { id: 'y', date: '2026-11-11', title: 'Só uma vez', time: '9:05' },
+        { id: 'z', date: 'lixo', title: 'fora' },
+      ],
+      'Nós Dois',
+      new Date(Date.UTC(2026, 10, 1, 12, 0, 0))
+    );
+    assert.ok(ics.includes('SUMMARY:Pizza\\, vinho\\; filme'));
+    assert.ok(ics.includes('DESCRIPTION:linha1\\nlinha2'));
+    assert.ok(ics.includes('RRULE:FREQ=WEEKLY'));
+    assert.ok(ics.includes('DTSTAMP:20261101T120000Z'));
+    assert.ok(ics.includes('DTSTART:20261111T090500'));
+    assert.equal(ics.split('BEGIN:VEVENT').length - 1, 2);
+    assert.equal(ics.split('RRULE').length - 1, 1);
+  }),
+
+  test('pergunta do dia: 10 dias seguidos, 10 perguntas', () => {
+    const seen = new Set(Array.from({ length: 10 }, (_, i) => questionForDate(addDays('2026-11-01', i))));
+    assert.equal(seen.size, 10);
+    assert.equal(questionForDate('x'), questionForDate(null));
+  }),
+
+  test('estação: hemisfério sul', () => {
+    assert.equal(seasonAccent('auto', new Date(2026, 0, 10)).label, 'verão');
+    assert.equal(seasonAccent('auto', new Date(2026, 6, 10)).label, 'inverno');
+    assert.equal(seasonAccent('anniversary').label, 'nosso dia');
+  }),
+
+  test('bag: item apagado não ressuscita com a cópia velha do outro', () => {
+    const m = newMilestone({ title: 'A', date: '2099-01-01' });
+    const deleted = { ...m, deleted: true, updatedAt: m.updatedAt + 10 };
+    const afterDelete = mergeBag({ milestones: [m] }, { milestones: [deleted] });
+    assert.equal(afterDelete.milestones.length, 0);
+    assert.ok(afterDelete.deletedIds.includes(m.id));
+    const stale = mergeBag(afterDelete, { milestones: [m] });
+    assert.equal(stale.milestones.length, 0);
+  }),
+
+  test('bag: itens de lista adicionados nos dois celulares se juntam por id', () => {
+    const base = { id: 'L', title: 'Mercado', items: [{ id: 'i0', text: 'pão', updatedAt: 1 }], updatedAt: 1 };
+    const phoneA = { ...base, updatedAt: 5, items: [...base.items, { id: 'iA', text: 'café', updatedAt: 5 }] };
+    const phoneB = { ...base, updatedAt: 6, items: [...base.items, { id: 'iB', text: 'leite', updatedAt: 6 }] };
+    const merged = mergeBag({ lists: [phoneA] }, { lists: [phoneB] });
+    assert.deepEqual(merged.lists[0].items.map((i) => i.id).sort(), ['i0', 'iA', 'iB']);
+    const toggled = {
+      ...phoneA,
+      items: phoneA.items.map((i) => (i.id === 'i0' ? { ...i, done: true, updatedAt: 9 } : i)),
+    };
+    const again = mergeBag(merged, { lists: [toggled] });
+    assert.equal(again.lists[0].items.find((i) => i.id === 'i0').done, true);
+  }),
+
+  test('bag: "limpar feitos" vira lápide e o item não volta', () => {
+    const list = {
+      id: 'L',
+      items: [
+        { id: 'a', done: true, updatedAt: 1 },
+        { id: 'b', done: false, updatedAt: 1 },
+      ],
+      updatedAt: 1,
+    };
+    const prev = mergeBag({ lists: [list] }, null);
+    const next = { ...prev, lists: [{ ...list, updatedAt: 2, items: list.items.filter((i) => !i.done) }] };
+    const saved = mergeBag(prev, markRemovedListItems(prev, next));
+    assert.deepEqual(
+      saved.lists[0].items.map((i) => i.id),
+      ['b']
+    );
+    const stale = mergeBag(saved, { lists: [list] });
+    assert.deepEqual(
+      stale.lists[0].items.map((i) => i.id),
+      ['b']
+    );
+  }),
+
+  test('merge: ordem estável nos dois sentidos (sem regravar a cada pull)', () => {
+    const a = {
+      events: [
+        { id: 'b', date: '2026-11-01', updatedAt: 1 },
+        { id: 'a', date: '2026-11-01', updatedAt: 1 },
+      ],
+    };
+    const b = { events: [{ id: 'c', date: '2026-11-01', updatedAt: 1 }] };
+    const ids = (s) => s.events.map((e) => e.id).join(',');
+    assert.equal(ids(mergeStates(a, b)), ids(mergeStates(b, a)));
+  }),
+
+  test('sync: pull lento não apaga plano salvo no meio e save não pisa na nuvem', async () => {
+    const realFetch = globalThis.fetch;
+    const docs = new Map();
+    let posts = 0;
+    let hold = null;
+    let garbage = false;
+    globalThis.fetch = async (url, opts = {}) => {
+      const id = String(url).split('/').pop();
+      if (opts.method === 'POST') {
+        posts += 1;
+        docs.set(id, opts.body);
+        return { status: 200, ok: true, text: async () => '{}' };
+      }
+      const snapshot = docs.get(id);
+      if (hold) await hold;
+      if (garbage) return { status: 200, ok: true, text: async () => '<html>erro</html>' };
+      if (!snapshot) return { status: 404, ok: false, text: async () => '' };
+      return { status: 200, ok: true, text: async () => snapshot };
+    };
+    const remoteIds = (code) =>
+      JSON.parse(docs.get(code.replace('-', '')))
+        .events.map((e) => e.id)
+        .sort();
+    try {
+      const code = 'RAC-EAA';
+      let release;
+      hold = new Promise((resolve) => {
+        release = resolve;
+      });
+      const slow = resyncCouple(code);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      hold = null;
+      await saveEvent(code, { id: 'e1', title: 'Café', date: '2026-11-02', updatedAt: 5 });
+      release();
+      await slow;
+      const after = await resyncCouple(code);
+      assert.ok(after.events.some((e) => e.id === 'e1'));
+      assert.deepEqual(remoteIds(code), ['e1']);
+
+      const partner = JSON.parse(docs.get('RACEAA'));
+      partner.events.push({ id: 'p1', title: 'Do outro', date: '2026-11-03', updatedAt: 6 });
+      docs.set('RACEAA', JSON.stringify(partner));
+      await saveEvent(code, { id: 'e2', title: 'Meu', date: '2026-11-04', updatedAt: 7 });
+      assert.deepEqual(remoteIds(code), ['e1', 'e2', 'p1']);
+
+      garbage = true;
+      const before = posts;
+      const offline = await resyncCouple(code);
+      assert.equal(posts, before);
+      assert.equal(offline.events.length, 3);
+      garbage = false;
+
+      await patchBag(code, (prev) => ({ ...prev, milestones: [newMilestone({ title: 'Nós', date: '2020-01-01' })] }));
+      const next = await copyCouple(code, 'NEW-CAA');
+      assert.equal(next.bag.milestones.length, 1);
+      assert.equal(JSON.parse(docs.get('NEWCAA')).bag.milestones.length, 1);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  }),
 ];
 
 let passed = 0;
+let skipped = 0;
 const failures = [];
 
 for (const item of cases) {
   try {
-    await item.fn();
+    if (item.net && process.env.NET === '0') throw Object.assign(new Error('NET=0'), { name: 'AbortError' });
+    const outcome = await item.fn();
+    if (outcome === 'skip') {
+      skipped += 1;
+      console.log(`skip ${item.name}`);
+      continue;
+    }
     passed += 1;
     console.log(`ok   ${item.name}`);
   } catch (error) {
+    if (item.net && isNetworkError(error)) {
+      skipped += 1;
+      console.log(`skip ${item.name} (rede: ${error && error.message})`);
+      continue;
+    }
     failures.push({ name: item.name, message: error && error.message });
     console.log(`FAIL ${item.name}`);
     console.log(`     ${error && error.stack ? error.stack.split('\n')[0] : error}`);
   }
 }
 
-console.log(`\n${passed}/${cases.length} passaram`);
+console.log(`\n${passed}/${cases.length} passaram${skipped ? `, ${skipped} pulados (rede)` : ''}`);
 if (failures.length) {
   process.exitCode = 1;
 }

@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { emptyBag, markRemovedListItems, mergeBag } from './coupleBag';
 import { coupleDocId, uid } from './ids';
 import { asArray, asObject, fetchJson, parseJson, runSafe } from './safe';
 
@@ -13,12 +14,65 @@ function storageKey(code) {
 }
 
 function emptyState() {
-  return { events: [], deletedIds: [], updatedAt: 0 };
+  return {
+    events: [],
+    deletedIds: [],
+    updatedAt: 0,
+    presence: {},
+    pushTokens: {},
+    ping: null,
+    bag: emptyBag(),
+  };
 }
 
-function emitLocal(code, events) {
+function mergePushTokens(left, right) {
+  const out = { ...(left || {}) };
+  ['elias', 'erica'].forEach((key) => {
+    const a = left && left[key];
+    const b = right && right[key];
+    if (!a && !b) return;
+    if (!a) {
+      out[key] = b;
+      return;
+    }
+    if (!b) {
+      out[key] = a;
+      return;
+    }
+    out[key] = (b.updatedAt || 0) >= (a.updatedAt || 0) ? b : a;
+  });
+  return out;
+}
+
+function mergePresence(left, right) {
+  const out = {};
+  ['elias', 'erica'].forEach((key) => {
+    const a = left && left[key];
+    const b = right && right[key];
+    if (!a && !b) return;
+    if (!a) {
+      out[key] = b;
+      return;
+    }
+    if (!b) {
+      out[key] = a;
+      return;
+    }
+    out[key] = (b.lastSeenAt || 0) >= (a.lastSeenAt || 0) ? b : a;
+  });
+  return out;
+}
+
+function mergePing(left, right) {
+  if (!left) return right || null;
+  if (!right) return left;
+  return (right.at || 0) >= (left.at || 0) ? right : left;
+}
+
+function emitLocal(code, state) {
   const listeners = localListeners.get(coupleDocId(code)) || [];
-  listeners.forEach((cb) => runSafe(() => cb(asArray(events))));
+  const events = asArray(state && state.events);
+  listeners.forEach((cb) => runSafe(() => cb(events, state)));
 }
 
 function emitStatus(status) {
@@ -59,6 +113,29 @@ async function writeLocal(code, state) {
   }
 }
 
+const localLocks = new Map();
+
+/**
+ * Lê-modifica-grava o estado local em fila por casal. Sem isso o pull de 4s
+ * (que espera a rede) gravava um snapshot velho por cima de um plano recém-salvo.
+ */
+function updateLocal(code, mutate) {
+  const id = coupleDocId(code);
+  const prev = localLocks.get(id) || Promise.resolve();
+  const run = prev.then(async () => {
+    const current = await readLocal(code);
+    const next = mutate(current);
+    await writeLocal(code, next);
+    return next;
+  });
+  const tail = run.catch(() => {});
+  localLocks.set(id, tail);
+  tail.then(() => {
+    if (localLocks.get(id) === tail) localLocks.delete(id);
+  });
+  return run;
+}
+
 export function mergeStates(local, remote) {
   const left = asObject(local, emptyState());
   const right = asObject(remote, emptyState());
@@ -72,17 +149,30 @@ export function mergeStates(local, remote) {
     }
   });
   return {
-    events: [...map.values()].sort((a, b) => String(a.date || '').localeCompare(String(b.date || ''))),
+    // desempate por id: ordem estável nos dois celulares, senão cada pull achava diferença e regravava
+    events: [...map.values()].sort(
+      (a, b) => String(a.date || '').localeCompare(String(b.date || '')) || String(a.id).localeCompare(String(b.id))
+    ),
     deletedIds: [...deleted].slice(-80),
     updatedAt: Math.max(left.updatedAt || 0, right.updatedAt || 0, Date.now()),
+    presence: mergePresence(left.presence, right.presence),
+    pushTokens: mergePushTokens(left.pushTokens, right.pushTokens),
+    ping: mergePing(left.ping, right.ping),
+    bag: mergeBag(left.bag, right.bag),
   };
 }
 
 function sameEvents(a, b) {
   try {
-    return JSON.stringify(asArray(a && a.events)) === JSON.stringify(asArray(b && b.events))
-      && JSON.stringify(asArray(a && a.deletedIds)) === JSON.stringify(asArray(b && b.deletedIds));
-  } catch (error) {
+    return (
+      JSON.stringify(asArray(a && a.events)) === JSON.stringify(asArray(b && b.events)) &&
+      JSON.stringify(asArray(a && a.deletedIds)) === JSON.stringify(asArray(b && b.deletedIds)) &&
+      JSON.stringify((a && a.presence) || {}) === JSON.stringify((b && b.presence) || {}) &&
+      JSON.stringify((a && a.pushTokens) || {}) === JSON.stringify((b && b.pushTokens) || {}) &&
+      JSON.stringify((a && a.ping) || null) === JSON.stringify((b && b.ping) || null) &&
+      JSON.stringify((a && a.bag) || {}) === JSON.stringify((b && b.bag) || {})
+    );
+  } catch (_error) {
     return false;
   }
 }
@@ -90,7 +180,7 @@ function sameEvents(a, b) {
 async function request(code, options = {}) {
   const id = coupleDocId(code);
   if (!id) return emptyState();
-  return fetchJson(`${BASE}/${id}`, {
+  const text = await fetchJson(`${BASE}/${id}`, {
     method: options.method || 'GET',
     headers: {
       Accept: 'application/json',
@@ -98,66 +188,60 @@ async function request(code, options = {}) {
     },
     body: options.body ? JSON.stringify(options.body) : undefined,
     timeoutMs: 10000,
-    empty: emptyState(),
+    empty: '',
+    asText: true,
   });
-}
-
-async function pull(code) {
-  const local = await readLocal(code);
-  try {
-    const remote = await request(code);
-    emitStatus('online');
-    if (!remote) {
-      if (asArray(local.events).length) {
-        try {
-          await request(code, { method: 'POST', body: local });
-        } catch (error) {
-          emitStatus('offline');
-        }
-      }
-      return local;
-    }
-    const merged = mergeStates(local, remote);
-    await writeLocal(code, merged);
-    if (!sameEvents(merged, remote)) {
-      try {
-        await request(code, { method: 'POST', body: merged });
-      } catch (error) {
-        emitStatus('offline');
-      }
-    }
-    return merged;
-  } catch (error) {
-    emitStatus('offline');
-    return local;
+  if (options.method === 'POST') return null;
+  if (!text) return emptyState();
+  // 200 com lixo/erro não pode virar "nuvem vazia" e ser sobrescrito pelo local
+  const parsed = parseJson(text, null);
+  if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.events)) {
+    throw new Error('resposta inválida da nuvem');
   }
+  return parsed;
 }
 
-async function push(code, next) {
-  const state = asObject(next, emptyState());
-  state.events = asArray(state.events);
-  state.deletedIds = asArray(state.deletedIds);
-  await writeLocal(code, state);
-  emitLocal(code, state.events);
+async function post(code, state) {
   try {
     await request(code, { method: 'POST', body: state });
     emitStatus('online');
-  } catch (error) {
+    return true;
+  } catch (_error) {
     emitStatus('offline');
+    return false;
   }
 }
 
-export async function ensureCouple(code) {
+async function pull(code) {
+  let remote;
   try {
-    const remote = await request(code);
-    emitStatus('online');
-    if (!remote) {
-      const local = await readLocal(code);
-      await request(code, { method: 'POST', body: local });
-    }
-  } catch (error) {
+    remote = await request(code);
+  } catch (_error) {
     emitStatus('offline');
+    return readLocal(code);
   }
+  emitStatus('online');
+  // merge com o local lido AGORA (não antes da rede), dentro da fila
+  const merged = await updateLocal(code, (local) => mergeStates(local, remote));
+  if (!sameEvents(merged, remote)) await post(code, merged);
+  return merged;
+}
+
+/** Grava local, avisa a tela e sobe já mesclado com a nuvem (não pisa no que o outro salvou). */
+async function push(code, mutate) {
+  const state = await updateLocal(code, (current) => {
+    const next = asObject(mutate(current), emptyState());
+    next.events = asArray(next.events);
+    next.deletedIds = asArray(next.deletedIds);
+    return next;
+  });
+  emitLocal(code, state);
+  return pull(code);
+}
+
+export async function ensureCouple(code) {
+  if (!coupleDocId(code)) return;
+  await pull(code);
 }
 
 export async function resyncCouple(code) {
@@ -170,18 +254,17 @@ export async function copyCouple(fromCode, toCode) {
     throw new Error('Código inválido.');
   }
   const state = await pull(fromCode);
+  // bag (datas, listas, desejos) e tokens também são do casal: não podem sumir ao trocar o código
   const next = {
+    ...emptyState(),
     events: asArray(state.events),
     deletedIds: asArray(state.deletedIds),
+    pushTokens: asObject(state.pushTokens),
+    bag: mergeBag(state.bag, emptyBag()),
     updatedAt: Date.now(),
   };
-  await writeLocal(toCode, next);
-  try {
-    await request(toCode, { method: 'POST', body: next });
-    emitStatus('online');
-  } catch (error) {
-    emitStatus('offline');
-  }
+  await updateLocal(toCode, () => next);
+  await post(toCode, next);
   return next;
 }
 
@@ -194,48 +277,62 @@ export function subscribeEvents(code, onChange) {
   let cancelled = false;
   let lastSig = '';
 
-  const emitIfChanged = (events) => {
-    const list = asArray(events);
-    const sig = list
-      .map((item) =>
-        item
-          ? [
-              item.id,
-              item.updatedAt || 0,
-              item.date,
-              item.time,
-              item.title,
-              item.notifyOnDay,
-              item.notifyDayBefore,
-              item.notifyTwoDaysBefore,
-              item.notifyAtTime,
-              item.notifyHour,
-              item.repeat,
-              item.forWho,
-            ].join(':')
-          : ''
-      )
-      .sort()
-      .join('|');
+  const emitIfChanged = (state) => {
+    const list = asArray(state && state.events);
+    const presence = (state && state.presence) || {};
+    const ping = (state && state.ping) || null;
+    const sig = [
+      list
+        .map((item) =>
+          item
+            ? [
+                item.id,
+                item.updatedAt || 0,
+                item.date,
+                item.time,
+                item.title,
+                item.notifyOnDay,
+                item.notifyDayBefore,
+                item.notifyTwoDaysBefore,
+                item.notifyAtTime,
+                item.notifyHour,
+                item.repeat,
+                item.forWho,
+              ].join(':')
+            : ''
+        )
+        .sort()
+        .join('|'),
+      presence.elias && presence.elias.lastSeenAt,
+      presence.erica && presence.erica.lastSeenAt,
+      ping && ping.id,
+      JSON.stringify((state && state.bag) || {}),
+    ].join('::');
     if (sig === lastSig) return;
     lastSig = sig;
-    runSafe(() => onChange(list));
+    runSafe(() => onChange(list, state || emptyState()));
   };
 
   readLocal(code)
     .then((state) => {
-      if (!cancelled) emitIfChanged(state.events);
+      if (!cancelled) emitIfChanged(state);
     })
     .catch(() => {
-      if (!cancelled) emitIfChanged([]);
+      if (!cancelled) emitIfChanged(emptyState());
     });
 
+  let inFlight = false;
   const tick = async () => {
+    // offline cada pull espera o timeout (10s): sem trava os ticks de 4s se empilhavam
+    if (inFlight || cancelled) return;
+    inFlight = true;
     try {
       const state = await pull(code);
-      if (!cancelled) emitIfChanged(state.events);
-    } catch (error) {
+      if (!cancelled) emitIfChanged(state);
+    } catch (_error) {
       emitStatus('offline');
+    } finally {
+      inFlight = false;
     }
   };
 
@@ -252,28 +349,90 @@ export function subscribeEvents(code, onChange) {
 
 export async function saveEvent(code, event) {
   if (!coupleDocId(code)) throw new Error('Sem código do casal.');
-  const current = await readLocal(code);
   const payload = { ...asObject(event), updatedAt: (event && event.updatedAt) || Date.now() };
   delete payload.occurrenceKey;
   if (!payload.id) payload.id = uid();
   if (!payload.title) payload.title = 'Plano';
-  const events = current.events.some((item) => item.id === payload.id)
-    ? current.events.map((item) => (item.id === payload.id ? { ...item, ...payload } : item))
-    : [...current.events, payload];
-  await push(code, {
-    events,
-    deletedIds: current.deletedIds,
+  await push(code, (current) => ({
+    ...current,
+    events: current.events.some((item) => item.id === payload.id)
+      ? current.events.map((item) => (item.id === payload.id ? { ...item, ...payload } : item))
+      : [...current.events, payload],
     updatedAt: Date.now(),
-  });
+  }));
   return payload.id;
 }
 
 export async function removeEvent(code, eventId) {
   if (!coupleDocId(code) || !eventId) return;
-  const current = await readLocal(code);
-  await push(code, {
+  await push(code, (current) => ({
+    ...current,
     events: current.events.filter((item) => item.id !== eventId),
     deletedIds: [...new Set([...current.deletedIds, eventId])],
     updatedAt: Date.now(),
+  }));
+}
+
+const ONLINE_MS = 75_000;
+
+export async function touchPresence(code, whoId) {
+  if (!coupleDocId(code) || (whoId !== 'elias' && whoId !== 'erica')) return null;
+  const now = Date.now();
+  const stamp = { lastSeenAt: now, onlineUntil: now + ONLINE_MS };
+  const merged = await push(code, (current) => ({
+    ...current,
+    presence: { ...(current.presence || {}), [whoId]: stamp },
+    updatedAt: now,
+  }));
+  emitLocal(code, merged);
+  return merged;
+}
+
+export async function saveBag(code, nextBag) {
+  if (!coupleDocId(code)) throw new Error('Sem código do casal.');
+  return push(code, (current) => ({
+    ...current,
+    bag: mergeBag(current.bag || emptyBag(), nextBag || emptyBag()),
+    updatedAt: Date.now(),
+  }));
+}
+
+export async function patchBag(code, mutator) {
+  if (!coupleDocId(code)) throw new Error('Sem código do casal.');
+  // mutator roda dentro da fila: lê o bag mais novo, não um snapshot de antes
+  return push(code, (current) => {
+    const base = { ...emptyBag(), ...(current.bag || {}) };
+    const bag = typeof mutator === 'function' ? mutator(base) : { ...base, ...mutator };
+    return { ...current, bag: mergeBag(base, markRemovedListItems(base, bag) || emptyBag()), updatedAt: Date.now() };
   });
+}
+
+export async function savePushToken(code, whoId, token) {
+  if (!coupleDocId(code) || (whoId !== 'elias' && whoId !== 'erica') || !token) return null;
+  const current = await readLocal(code);
+  const prev = current.pushTokens && current.pushTokens[whoId];
+  if (prev && prev.token === token) return current;
+  const entry = { token, updatedAt: Date.now() };
+  return push(code, (latest) => ({
+    ...latest,
+    pushTokens: { ...(latest.pushTokens || {}), [whoId]: entry },
+    updatedAt: Date.now(),
+  }));
+}
+
+export async function sendPing(code, fromWho) {
+  if (!coupleDocId(code) || (fromWho !== 'elias' && fromWho !== 'erica')) {
+    throw new Error('Sem espaço do casal.');
+  }
+  const ping = {
+    id: uid(),
+    from: fromWho,
+    at: Date.now(),
+    text: 'Te mandei um toque no Nós Dois',
+  };
+  // estado já mesclado com a nuvem: o token do outro pode só existir lá
+  const state = await push(code, (current) => ({ ...current, ping, updatedAt: Date.now() }));
+  const other = fromWho === 'elias' ? 'erica' : 'elias';
+  const otherToken = state.pushTokens && state.pushTokens[other] && state.pushTokens[other].token;
+  return { ping, otherToken: otherToken || null };
 }
