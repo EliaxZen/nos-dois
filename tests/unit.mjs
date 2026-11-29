@@ -845,6 +845,23 @@ const cases = [
       globalThis.fetch = realFetch;
     }
   }),
+  test('QA-01: crypto ida e volta, chave errada e adulteração falham (curto e forte)', async () => {
+    const state = { events: [{ id: 'a', title: 'jantar ❤ à luz de vela' }], deletedIds: [], bag: {} };
+    for (const code of ['ABC-234', createCoupleCode()]) {
+      const key = await deriveKey(coupleKeyId(code));
+      assert.equal(await deriveKey(coupleKeyId(code)), key, 'cache');
+      const env = encryptState(key, state);
+      assert.equal(env.v, 2);
+      assert.ok(!JSON.stringify(env).includes('jantar'), 'sem texto puro');
+      assert.deepEqual(decryptState(key, env), state);
+      assert.notEqual(encryptState(key, state).enc, env.enc, 'nonce novo a cada escrita');
+      const wrong = await deriveKey(coupleKeyId(code) + 'X');
+      assert.throws(() => decryptState(wrong, env));
+      const flip = env.enc.slice(0, 40) + (env.enc[40] === 'A' ? 'B' : 'A') + env.enc.slice(41);
+      assert.throws(() => decryptState(key, { v: 2, enc: flip }));
+    }
+  }),
+
   test('SY-01: merge por campo — título de um e hora do outro sobrevivem; 1.0 continua LWW', () => {
     const base = stampEvent(null, { id: 'f', title: 'Jantar', time: '19:00', notes: '' }, 100);
     const a = stampEvent(base, { ...base, title: 'Jantar japonês' }, 200);
