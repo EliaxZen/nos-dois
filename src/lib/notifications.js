@@ -5,6 +5,9 @@ import { personName } from '../theme/people.js';
 
 /** Canal novo: no Android a importância do canal antigo não sobe depois de criado. */
 const CHANNEL = 'agenda-max';
+/** LE-02: botões "Adiar 10 min" e "Feito" nos avisos de plano. */
+const PLAN_CATEGORY = 'plan';
+const SNOOZE_MIN = 10;
 
 try {
   Notifications.setNotificationHandler({
@@ -29,6 +32,7 @@ export async function requestNotificationPermission() {
       const asked = await Notifications.requestPermissionsAsync();
       status = asked && asked.status;
     }
+    await installPlanActions();
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync(CHANNEL, {
         name: 'Lembretes urgentes · Nós Dois',
@@ -69,6 +73,7 @@ export function buildNotificationJobs(events, now = Date.now()) {
       addJob(jobs, event, date, addDays(date, -1), 'dayBefore', now);
       addJob(jobs, event, date, addDays(date, -2), 'twoDays', now);
       if (event.time) addJob(jobs, event, date, date, 'atTime', now);
+      if (event.time && Number(event.leaveMin) > 0) addJob(jobs, event, date, date, 'leave', now);
     }
   }
   return jobs;
@@ -80,10 +85,13 @@ function addJob(jobs, event, eventDate, notifyDate, kind, now) {
     dayBefore: event.notifyDayBefore,
     twoDays: event.notifyTwoDaysBefore,
     atTime: event.notifyAtTime && event.time,
+    leave: event.time && Number(event.leaveMin) > 0,
   }[kind];
   if (!enabled) return;
-  const hour = kind === 'atTime' ? event.time : event.notifyHour || '10:00';
-  const when = atLocal(notifyDate, hour);
+  const hour = kind === 'atTime' || kind === 'leave' ? event.time : event.notifyHour || '10:00';
+  const at = atLocal(notifyDate, hour);
+  // LE-01: "hora de sair" = horário do plano menos o trajeto que vocês marcaram
+  const when = at && kind === 'leave' ? new Date(at.getTime() - Number(event.leaveMin) * 60000) : at;
   if (!when || Number.isNaN(when.getTime()) || when.getTime() <= now) return;
 
   const prefix = {
@@ -91,6 +99,7 @@ function addJob(jobs, event, eventDate, notifyDate, kind, now) {
     dayBefore: 'Amanhã é o dia',
     twoDays: 'Daqui 2 dias',
     atTime: 'Chegou a hora',
+    leave: `Hora de sair · ~${Number(event.leaveMin)} min de trajeto`,
   }[kind];
   const timeBit = event.time && kind !== 'atTime' ? ` · ${event.time}` : '';
   const plan = String(event.title || '').trim() || 'Plano de vocês';
@@ -103,12 +112,14 @@ function addJob(jobs, event, eventDate, notifyDate, kind, now) {
     when,
     title: `Nós Dois · ${plan}`,
     body: `${prefix}${timeBit} · ${whoBit}`,
+    eventId: event.id,
   });
 }
 
-function notifContent(title, body) {
+function notifContent(title, body, extra) {
   const maxPriority = Notifications.AndroidNotificationPriority?.MAX || 'max';
   return {
+    ...(extra || {}),
     title,
     body,
     subtitle: 'Cantinho de vocês',
@@ -144,7 +155,7 @@ async function rescheduleAll(events) {
       try {
         const waitMs = job.when.getTime() - Date.now();
         await Notifications.scheduleNotificationAsync({
-          content: notifContent(job.title, job.body),
+          content: notifContent(job.title, job.body, planExtra(job)),
           trigger:
             waitMs <= 15000
               ? null
@@ -212,6 +223,63 @@ export async function fireRemindersNow(events) {
   }
   await syncNotifications(events);
   return sent;
+}
+
+function planExtra(job) {
+  return { categoryIdentifier: PLAN_CATEGORY, data: { kind: 'plan', eventId: job.eventId || null } };
+}
+
+let actionsInstalled = false;
+
+/** Categoria com os botões. Idempotente; chamada junto da permissão. */
+async function installPlanActions() {
+  if (actionsInstalled || Platform.OS === 'web' || !Notifications.setNotificationCategoryAsync) return;
+  actionsInstalled = true;
+  try {
+    await Notifications.setNotificationCategoryAsync(PLAN_CATEGORY, [
+      { identifier: 'snooze', buttonTitle: `Adiar ${SNOOZE_MIN} min`, options: { opensAppToForeground: false } },
+      { identifier: 'done', buttonTitle: 'Feito', options: { opensAppToForeground: false } },
+    ]);
+  } catch (_error) {
+    actionsInstalled = false;
+  }
+}
+
+/**
+ * Responde aos botões. shortcut: com o app fechado de vez, o Android pode não acordar o JS
+ * pra "Adiar" (sem headless task); funciona com o app aberto ou em segundo plano.
+ */
+export function listenPlanActions() {
+  if (Platform.OS === 'web' || !Notifications.addNotificationResponseReceivedListener) return () => {};
+  const sub = Notifications.addNotificationResponseReceivedListener((response) => {
+    handlePlanAction(response).catch(() => {});
+  });
+  return () => sub && sub.remove && sub.remove();
+}
+
+export async function handlePlanAction(response) {
+  const action = response && response.actionIdentifier;
+  const request = response && response.notification && response.notification.request;
+  if (!request || (action !== 'snooze' && action !== 'done')) return null;
+  try {
+    await Notifications.dismissNotificationAsync(request.identifier);
+  } catch (_error) {
+    // já sumiu
+  }
+  if (action === 'done') return 'done';
+  const c = request.content || {};
+  await Notifications.scheduleNotificationAsync({
+    content: notifContent(c.title || 'Nós Dois', `${String(c.body || '').replace(/ · adiado$/, '')} · adiado`, {
+      categoryIdentifier: PLAN_CATEGORY,
+      data: c.data || {},
+    }),
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+      seconds: SNOOZE_MIN * 60,
+      channelId: CHANNEL,
+    },
+  });
+  return 'snooze';
 }
 
 export async function firePartnerPing(fromName) {

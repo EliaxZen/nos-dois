@@ -5,6 +5,7 @@ import { requestAppPermissions } from '../lib/location';
 import {
   firePartnerPing,
   fireRemindersNow,
+  listenPlanActions,
   requestNotificationPermission,
   syncNotifications,
 } from '../lib/notifications';
@@ -57,6 +58,8 @@ export function AppProvider({ children }) {
   useEffect(() => {
     setHapticsEnabled(prefs.haptics);
   }, [prefs.haptics]);
+  // LE-02: botões "Adiar" / "Feito" dos avisos
+  useEffect(() => listenPlanActions(), []);
   const [presence, setPresence] = useState({});
   const [bag, setBag] = useState(emptyBag());
   const lastNotifySig = useRef('');
@@ -159,6 +162,7 @@ export function AppProvider({ children }) {
                 item.notifyTwoDaysBefore,
                 item.notifyAtTime,
                 item.notifyHour,
+                item.leaveMin,
                 item.title,
               ].join(':')
             : ''

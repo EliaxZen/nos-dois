@@ -168,8 +168,9 @@ export default function EventFormScreen() {
     if (form.notifyDayBefore) bits.push('1 dia antes');
     if (form.notifyOnDay) bits.push('no dia');
     if (form.notifyAtTime && form.time) bits.push(`no horário ${form.time}`);
+    if (form.time && Number(form.leaveMin) > 0) bits.push(`hora de sair (${form.leaveMin} min antes)`);
     return bits.length ? bits.join(', ') : 'Sem lembrete';
-  }, [form.notifyOnDay, form.notifyDayBefore, form.notifyTwoDaysBefore, form.notifyAtTime, form.time]);
+  }, [form.notifyOnDay, form.notifyDayBefore, form.notifyTwoDaysBefore, form.notifyAtTime, form.time, form.leaveMin]);
 
   const save = async () => {
     if (busyRef.current || saving) return;
@@ -429,6 +430,21 @@ export default function EventFormScreen() {
             hint="Precisa da hora marcada acima"
           />
         </View>
+        {form.time ? (
+          <>
+            <Text style={styles.fieldHint}>Avisar a hora de sair</Text>
+            <ChipRow>
+              {[0, 15, 30, 45, 60].map((min) => (
+                <Chip
+                  key={min}
+                  label={min ? `${min} min de trajeto` : 'Não precisa'}
+                  active={(Number(form.leaveMin) || 0) === min}
+                  onPress={() => set('leaveMin', min)}
+                />
+              ))}
+            </ChipRow>
+          </>
+        ) : null}
         <Text style={styles.help}>{notifyLabel}.</Text>
         <NativePicker
           label="Horário do aviso"

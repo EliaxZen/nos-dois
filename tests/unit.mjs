@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { Platform } from 'react-native';
-import { __calls as notifCalls } from './shims/expo-notifications.mjs';
+import { __calls as notifCalls, __scheduled as notifScheduled } from './shims/expo-notifications.mjs';
 import {
   addDays,
   addMonths,
@@ -32,7 +32,7 @@ import {
 } from '../src/lib/ids.js';
 import { citySlug, lookupCep } from '../src/lib/location.js';
 import { emptyIdeaForDate } from '../src/lib/emptyIdeas.js';
-import { buildNotificationJobs, syncNotifications } from '../src/lib/notifications.js';
+import { buildNotificationJobs, handlePlanAction, syncNotifications } from '../src/lib/notifications.js';
 import { onThisDay } from '../src/lib/memories.js';
 import { mergeDatePolls, newDatePoll, pollEventId, pollMatches } from '../src/lib/datePolls.js';
 import { mergeQuiz, nextQuizQuestion, QUIZ, quizResults, quizWaiting } from '../src/lib/quiz.js';
@@ -959,6 +959,26 @@ const cases = [
     assert.ok(gone.deletedIds.includes(poll.id));
     assert.equal(mergeBag(gone, { datePolls: [poll] }).datePolls.length, 0, 'lápide segura');
     assert.equal(mergeBag({ datePolls: [poll] }, {}).datePolls.length, 1, 'bag da 1.0 não apaga');
+  }),
+
+  test('LE-01/LE-02: aviso de sair antes do trajeto; Adiar reagenda 10 min e Feito só dispensa', async () => {
+    const date = addDays(todayISO(), 3);
+    const jobs = buildNotificationJobs([{ id: 'l', title: 'Show', date, time: '20:00', leaveMin: 45 }], 0);
+    const leave = jobs.find((j) => j.kind === 'leave');
+    assert.ok(leave, 'tem aviso de sair');
+    assert.equal(leave.when.getTime(), atLocal(date, '20:00').getTime() - 45 * 60000);
+    assert.match(leave.body, /Hora de sair · ~45 min/);
+    assert.equal(leave.eventId, 'l');
+    assert.ok(!buildNotificationJobs([{ id: 'x', title: 'a', date, leaveMin: 30 }], 0).some((j) => j.kind === 'leave'));
+    const notification = { request: { identifier: 'n1', content: { title: 'Nós Dois · Show', body: 'É hoje', data: { eventId: 'l' } } } };
+    notifScheduled.length = 0;
+    assert.equal(await handlePlanAction({ actionIdentifier: 'done', notification }), 'done');
+    assert.equal(notifScheduled.length, 0);
+    assert.equal(await handlePlanAction({ actionIdentifier: 'snooze', notification }), 'snooze');
+    assert.equal(notifScheduled[0].trigger.seconds, 600);
+    assert.equal(notifScheduled[0].content.categoryIdentifier, 'plan');
+    assert.match(notifScheduled[0].content.body, /adiado$/);
+    assert.equal(await handlePlanAction({ actionIdentifier: 'default', notification }), null);
   }),
 
   test('SY-01: merge por campo — título de um e hora do outro sobrevivem; 1.0 continua LWW', () => {
