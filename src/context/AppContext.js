@@ -8,7 +8,7 @@ import {
   requestNotificationPermission,
   syncNotifications,
 } from '../lib/notifications';
-import { createCoupleCode, normalizeCoupleCode } from '../lib/ids';
+import { createCoupleCode, isStrongCode, normalizeCoupleCode } from '../lib/ids';
 import { DEFAULT_PREFS, mergePrefs } from '../lib/options';
 import { setHapticsEnabled } from '../lib/haptics';
 import { presenceLine, shouldAnnouncePing } from '../lib/presence';
@@ -17,12 +17,14 @@ import { personName } from '../theme/people';
 import { emptyBag } from '../lib/coupleBag';
 import { registerPushToken, sendPartnerPush } from '../lib/push';
 import {
-  cloudReady,
-  copyCouple,
+  carryCouple,
+  cloudStatus,
   ensureCouple,
+  isMoved,
   patchBag,
   removeEvent,
   resyncCouple,
+  rotateCouple,
   saveEvent,
   savePushToken,
   sendPing,
@@ -34,13 +36,21 @@ const PROFILE_KEY = 'nosdois:profile';
 const SEEN_PINGS_KEY = 'nosdois:seenPings';
 const AppContext = createContext(null);
 
+function validCode(raw) {
+  const code = normalizeCoupleCode(raw);
+  if (!isStrongCode(code) && code.replace('-', '').length !== 6) {
+    throw new Error('Código incompleto. Cola o link de convite ou o código inteiro.');
+  }
+  return code;
+}
+
 export function AppProvider({ children }) {
   const [ready, setReady] = useState(false);
   const [who, setWho] = useState(null);
   const [coupleCode, setCoupleCode] = useState('');
   const [events, setEvents] = useState([]);
   const [saving, setSaving] = useState(false);
-  const [synced, setSynced] = useState(cloudReady());
+  const [syncStatus, setSyncStatus] = useState(cloudStatus());
   const [city, setCity] = useState('São Paulo');
   const [prefs, setPrefs] = useState(DEFAULT_PREFS);
 
@@ -160,7 +170,7 @@ export function AppProvider({ children }) {
       syncNotifications(list).catch(() => {});
     });
     requestNotificationPermission().catch(() => {});
-    const unsubStatus = subscribeCloudStatus(setSynced);
+    const unsubStatus = subscribeCloudStatus(setSyncStatus);
     return () => {
       if (unsub) unsub();
       if (unsubStatus) unsubStatus();
@@ -226,7 +236,9 @@ export function AppProvider({ children }) {
       coupleCode,
       events: coupleCode ? events.filter((item) => !item || !item.privateDraft || item.createdBy === who) : [],
       saving,
-      synced,
+      // 'online' | 'sending' | 'offline' | 'error' | 'moved'
+      syncStatus,
+      synced: syncStatus === 'online' || syncStatus === 'sending',
       presence,
       presenceLabel: presenceLine(who, presence),
       bag,
@@ -265,19 +277,39 @@ export function AppProvider({ children }) {
         return code;
       },
       commitCouple: async (rawCode) => {
-        const code = normalizeCoupleCode(rawCode);
-        if (code.replace('-', '').length !== 6) {
-          throw new Error('Código incompleto. São 6 caracteres, tipo ABC-DEF.');
-        }
+        const code = validCode(rawCode);
         await persistProfile(who, code);
         return code;
       },
       joinCouple: async (typedCode) => {
-        const code = normalizeCoupleCode(typedCode);
-        if (code.replace('-', '').length !== 6) {
-          throw new Error('Código incompleto. São 6 caracteres, tipo ABC-DEF.');
-        }
+        const code = validCode(typedCode);
         await ensureCouple(code, who);
+        await persistProfile(who, code);
+        return code;
+      },
+      /**
+       * Link de convite. Sem par: entra. Já pareado: só troca se o código atual foi aposentado
+       * (link estranho não sequestra o cantinho) — aí leva junto o que só existe aqui.
+       */
+      acceptInvite: async (typedCode) => {
+        const code = validCode(typedCode);
+        if (!coupleCode) {
+          await ensureCouple(code, who);
+          await persistProfile(who, code);
+          return code;
+        }
+        if (code === coupleCode) return code;
+        await resyncCouple(coupleCode).catch(() => {});
+        if (!isMoved(coupleCode)) return 'busy';
+        await carryCouple(coupleCode, code);
+        await persistProfile(who, code);
+        return code;
+      },
+      /** Código antigo aposentado pelo outro celular: entra no novo levando o que só existe aqui. */
+      switchCouple: async (typedCode) => {
+        const code = validCode(typedCode);
+        if (coupleCode && coupleCode !== code) await carryCouple(coupleCode, code);
+        else await ensureCouple(code, who);
         await persistProfile(who, code);
         return code;
       },
@@ -329,11 +361,10 @@ export function AppProvider({ children }) {
       },
       resetCoupleCode: async () => {
         if (!coupleCode) throw new Error('Sem código do casal.');
-        const nextCode = createCoupleCode();
-        const state = await copyCouple(coupleCode, nextCode);
+        const { code: nextCode, state, retired } = await rotateCouple(coupleCode);
         setEvents(asArray(state && state.events));
         await persistProfile(who, nextCode);
-        return nextCode;
+        return { code: nextCode, retired };
       },
       /** Remarca + toca avisos neste celular (não chega no outro aparelho). */
       testRemindersNow: async () => {
@@ -349,7 +380,7 @@ export function AppProvider({ children }) {
         return { ...(result || {}), pushed: !!pushed };
       },
     }),
-    [ready, who, coupleCode, events, saving, synced, presence, bag, city, prefs]
+    [ready, who, coupleCode, events, saving, syncStatus, presence, bag, city, prefs]
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

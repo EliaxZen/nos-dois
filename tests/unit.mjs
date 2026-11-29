@@ -18,7 +18,18 @@ import {
   weekendPair,
 } from '../src/lib/dates.js';
 import { CITIES, describeWeather, loadExtras, planTip } from '../src/lib/extras.js';
-import { coupleDocId, createCoupleCode, normalizeCoupleCode, uid } from '../src/lib/ids.js';
+import {
+  codeFromInvite,
+  coupleDocId,
+  coupleKeyId,
+  createCoupleCode,
+  createLegacyCoupleCode,
+  formatCoupleCode,
+  inviteLink,
+  isStrongCode,
+  normalizeCoupleCode,
+  uid,
+} from '../src/lib/ids.js';
 import { citySlug, lookupCep } from '../src/lib/location.js';
 import { emptyIdeaForDate } from '../src/lib/emptyIdeas.js';
 import { buildNotificationJobs, syncNotifications } from '../src/lib/notifications.js';
@@ -40,7 +51,15 @@ import { eventsToIcs } from '../src/lib/ics.js';
 import { DEFAULT_PREFS, mergePrefs, normalizeRepeat, REPEAT_OPTIONS, repeatLabel } from '../src/lib/options.js';
 import { asArray, asObject, fetchJson, parseJson, runSafe, runSafeAsync } from '../src/lib/safe.js';
 import { decryptState, deriveKey, encryptState } from '../src/lib/cryptoSync.js';
-import { copyCouple, mergeStates, patchBag, resyncCouple, saveEvent } from '../src/lib/sync.js';
+import {
+  carryCouple,
+  copyCouple,
+  mergeStates,
+  patchBag,
+  resyncCouple,
+  rotateCouple,
+  saveEvent,
+} from '../src/lib/sync.js';
 import { colors, otherPerson, people, personColor, personName } from '../src/theme/index.js';
 
 const results = [];
@@ -99,14 +118,14 @@ const cases = [
   }),
 
   test('código do casal: gera e normaliza 6 chars', () => {
-    const code = createCoupleCode();
+    const code = createLegacyCoupleCode();
     assert.match(code, /^[A-Z0-9]{3}-[A-Z0-9]{3}$/);
     assert.equal(normalizeCoupleCode('abc-def'), 'ABC-DEF');
     assert.equal(normalizeCoupleCode('  abcdef  '), 'ABC-DEF');
     assert.equal(coupleDocId('abc-def'), 'ABCDEF');
     assert.equal(normalizeCoupleCode('xx'), 'XX');
     assert.equal(/\d{4}|expir|ttl/i.test(code), false);
-    const later = createCoupleCode();
+    const later = createLegacyCoupleCode();
     assert.match(later, /^[A-Z0-9]{3}-[A-Z0-9]{3}$/);
   }),
 
@@ -314,9 +333,10 @@ const cases = [
 
   test('código: sem I O 0 1 e lixo vira vazio', () => {
     for (let i = 0; i < 40; i += 1) {
-      const raw = createCoupleCode().replace('-', '');
+      const raw = createLegacyCoupleCode().replace('-', '');
       assert.equal(/[IO01]/.test(raw), false);
       assert.equal(raw.length, 6);
+      assert.equal(/[IO01]/.test(createCoupleCode()), false);
     }
     assert.equal(coupleDocId('@@@'), '');
     assert.equal(normalizeCoupleCode(null), '');
@@ -819,6 +839,66 @@ const cases = [
       const next = await copyCouple(code, 'NEW-CAA');
       assert.equal(next.bag.milestones.length, 1);
       assert.equal(decryptState(await deriveKey('NEWCAA'), JSON.parse(docs.get('NEWCAA'))).bag.milestones.length, 1);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  }),
+  test('PR-01: código forte — 130 bits, docId não entrega a chave, convite ida e volta', () => {
+    const seen = new Set();
+    for (let i = 0; i < 30; i += 1) {
+      const c = createCoupleCode();
+      assert.match(c, /^[A-Z2-9]{26}$/);
+      seen.add(c);
+    }
+    assert.equal(seen.size, 30, 'sem repetição');
+    const code = createCoupleCode();
+    assert.ok(isStrongCode(code) && !isStrongCode('ABC-DEF'));
+    const id = coupleDocId(code);
+    assert.match(id, /^k[0-9a-f]{32}$/);
+    assert.ok(!id.toUpperCase().includes(code.slice(0, 6)), 'URL não contém o segredo');
+    assert.equal(coupleKeyId(code), code, 'chave vem do segredo');
+    assert.equal(coupleKeyId('abc-def'), 'ABCDEF', 'legado continua igual à 1.0');
+    assert.equal(normalizeCoupleCode(formatCoupleCode(code)), code);
+    assert.equal(normalizeCoupleCode(formatCoupleCode(code).toLowerCase()), code);
+    assert.equal(codeFromInvite(inviteLink(code)), code);
+    assert.equal(codeFromInvite(`Vem pro cantinho: ${inviteLink(code)}\n\nou ${formatCoupleCode(code)}`), code);
+    assert.equal(codeFromInvite(`cola isso: ${formatCoupleCode(code)} beijo`), code);
+    assert.deepEqual(explainCoupleCode(inviteLink(code)), { ok: true, code, message: '' });
+    assert.equal(explainCoupleCode('ABCD-EFGH-JKLM').ok, false);
+  }),
+
+  test('PR-02: trocar chave aposenta o doc velho, o outro não ressuscita e nada offline se perde', async () => {
+    const realFetch = globalThis.fetch;
+    const docs = new Map();
+    globalThis.fetch = async (url, opts = {}) => {
+      const id = String(url).split('/').pop();
+      if (opts.method === 'POST') {
+        docs.set(id, opts.body);
+        return { status: 200, ok: true, text: async () => '{}' };
+      }
+      const snapshot = docs.get(id);
+      if (!snapshot) return { status: 404, ok: false, text: async () => '' };
+      return { status: 200, ok: true, text: async () => snapshot };
+    };
+    try {
+      const old = 'ROT-AAA';
+      await saveEvent(old, { id: 'r1', title: 'antes', date: '2026-05-01', updatedAt: 1 });
+      const { code, retired } = await rotateCouple(old, { lateCheckMs: 0 });
+      assert.ok(retired && isStrongCode(code));
+      assert.deepEqual(JSON.parse(docs.get('ROTAAA')).moved, true);
+      assert.ok(!docs.get('ROTAAA').includes('enc'), 'doc velho sem dado');
+      const fresh = JSON.parse(docs.get(coupleDocId(code)));
+      const state = decryptState(await deriveKey(coupleKeyId(code)), fresh);
+      assert.deepEqual(state.events.map((e) => e.id), ['r1']);
+      await assert.rejects(deriveKey(coupleDocId(code)).then((k) => decryptState(k, fresh)), 'docId não abre');
+      // outro celular (ainda no código velho) cria plano offline e sincroniza: não pode regravar o doc velho
+      await saveEvent(old, { id: 'r2', title: 'offline', date: '2026-05-02', updatedAt: 2 });
+      await new Promise((r) => setTimeout(r, 5));
+      assert.equal(JSON.parse(docs.get('ROTAAA')).moved, true, 'marcador continua');
+      const merged = await carryCouple(old, code);
+      assert.deepEqual(merged.events.map((e) => e.id).sort(), ['r1', 'r2']);
+      const after = decryptState(await deriveKey(coupleKeyId(code)), JSON.parse(docs.get(coupleDocId(code))));
+      assert.deepEqual(after.events.map((e) => e.id).sort(), ['r1', 'r2']);
     } finally {
       globalThis.fetch = realFetch;
     }

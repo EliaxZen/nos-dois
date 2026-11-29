@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { emptyBag, markRemovedListItems, mergeBag } from './coupleBag';
 import { decryptState, deriveKey, encryptState } from './cryptoSync';
-import { coupleDocId, uid } from './ids';
+import { coupleDocId, coupleKeyId, createCoupleCode, uid } from './ids';
 import { asArray, asObject, fetchJson, parseJson, runSafe } from './safe';
 
 const NAMESPACE = 'nosdois-eliaserica-agenda';
@@ -81,8 +81,8 @@ function emitStatus(status) {
   statusListeners.forEach((cb) => runSafe(() => cb(status)));
 }
 
-export function cloudReady() {
-  return lastStatus === 'online';
+export function cloudStatus() {
+  return lastStatus;
 }
 
 export function subscribeCloudStatus(onChange) {
@@ -115,6 +115,7 @@ async function writeLocal(code, state) {
 }
 
 const localLocks = new Map();
+const movedCodes = new Set();
 
 /**
  * Lê-modifica-grava o estado local em fila por casal. Sem isso o pull de 4s
@@ -185,6 +186,17 @@ class CryptoError extends Error {
   }
 }
 
+/** Doc aposentado por "trocar código": nunca regravar nele (senão ressuscita o código velho). */
+export class MovedError extends Error {
+  constructor() {
+    super('o código deste cantinho mudou');
+    this.name = 'MovedError';
+  }
+}
+
+// Sem `enc` e sem `events`: a 1.0 lê isso como "resposta inválida" e também não regrava.
+const MOVED_MARKER = { v: 3, moved: true };
+
 async function request(code, options = {}) {
   const id = coupleDocId(code);
   if (!id) return emptyState();
@@ -194,7 +206,11 @@ async function request(code, options = {}) {
       Accept: 'application/json',
       'Content-Type': 'application/json',
     },
-    body: options.body ? JSON.stringify(encryptState(await deriveKey(id), options.body)) : undefined,
+    body: options.raw
+      ? JSON.stringify(options.raw)
+      : options.body
+        ? JSON.stringify(encryptState(await deriveKey(coupleKeyId(code)), options.body))
+        : undefined,
     timeoutMs: 10000,
     empty: '',
     asText: true,
@@ -204,9 +220,12 @@ async function request(code, options = {}) {
   // 200 com lixo/erro não pode virar "nuvem vazia" e ser sobrescrito pelo local
   let parsed = parseJson(text, null);
   // v2: envelope cifrado; sem `enc` = legado em texto puro (o próximo post já sobe cifrado)
+  if (parsed && typeof parsed === 'object' && parsed.moved === true && typeof parsed.enc !== 'string') {
+    throw new MovedError();
+  }
   if (parsed && typeof parsed === 'object' && typeof parsed.enc === 'string') {
     try {
-      parsed = decryptState(await deriveKey(id), parsed);
+      parsed = decryptState(await deriveKey(coupleKeyId(code)), parsed);
     } catch (_error) {
       throw new CryptoError();
     }
@@ -218,6 +237,7 @@ async function request(code, options = {}) {
 }
 
 async function post(code, state) {
+  if (movedCodes.has(coupleDocId(code))) return false;
   try {
     await request(code, { method: 'POST', body: state });
     emitStatus('online');
@@ -233,8 +253,9 @@ async function pull(code) {
   try {
     remote = await request(code);
   } catch (error) {
-    // falha ao decifrar: nunca sobrescreve/apaga o local, só sinaliza erro
-    emitStatus(error instanceof CryptoError ? 'error' : 'offline');
+    // falha ao decifrar / doc aposentado: nunca sobrescreve/apaga o local, só sinaliza
+    if (error instanceof MovedError) movedCodes.add(coupleDocId(code));
+    emitStatus(error instanceof MovedError ? 'moved' : error instanceof CryptoError ? 'error' : 'offline');
     return readLocal(code);
   }
   emitStatus('online');
@@ -283,6 +304,50 @@ export async function copyCouple(fromCode, toCode) {
   await updateLocal(toCode, () => next);
   await post(toCode, next);
   return next;
+}
+
+/**
+ * Troca o segredo do casal: copia tudo para um doc novo (chave nova) e aposenta o antigo.
+ * O outro celular vê "código mudou" e entra com o link novo; o que ele tinha local vem junto (carryCouple).
+ */
+export async function rotateCouple(oldCode, { lateCheckMs = 6000 } = {}) {
+  if (!coupleDocId(oldCode)) throw new Error('Sem código do casal.');
+  const nextCode = createCoupleCode();
+  const state = await copyCouple(oldCode, nextCode);
+  const retire = async () => {
+    try {
+      await request(oldCode, { method: 'POST', raw: { ...MOVED_MARKER, at: Date.now() } });
+      movedCodes.add(coupleDocId(oldCode));
+      return true;
+    } catch (_error) {
+      return false;
+    }
+  };
+  const retired = await retire();
+  // o outro pode ter regravado o doc velho bem no meio (pull em voo): junta o que veio e aposenta de novo
+  setTimeout(async () => {
+    try {
+      const late = await request(oldCode);
+      await updateLocal(nextCode, (local) => mergeStates(local, late));
+      await pull(nextCode);
+      await retire();
+    } catch (_error) {
+      // MovedError = já aposentado, nada a fazer
+    }
+  }, lateCheckMs);
+  return { code: nextCode, state, retired };
+}
+
+/** Leva o estado local de um código (aposentado) para o novo — nada criado offline se perde. */
+export async function carryCouple(fromCode, toCode) {
+  if (!coupleDocId(fromCode) || !coupleDocId(toCode)) throw new Error('Código inválido.');
+  const old = await readLocal(fromCode);
+  await updateLocal(toCode, (local) => mergeStates(local, old));
+  return pull(toCode);
+}
+
+export function isMoved(code) {
+  return movedCodes.has(coupleDocId(code));
 }
 
 export function subscribeEvents(code, onChange) {

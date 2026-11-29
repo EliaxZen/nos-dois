@@ -3,6 +3,8 @@ import { Share, StyleSheet, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { useApp } from '../context/AppContext';
 import { CITIES } from '../lib/extras';
+import { codeFingerprint, formatCoupleCode, isStrongCode } from '../lib/ids';
+import { explainCoupleCode, inviteMessage } from '../lib/pairCode';
 import { openInfo } from '../lib/navigate';
 import { lookupCep, requestPreciseLocation } from '../lib/location';
 import { requestNotificationPermission } from '../lib/notifications';
@@ -34,7 +36,7 @@ export default function SettingsScreen() {
   const {
     who,
     coupleCode,
-    synced,
+    syncStatus,
     presenceLabel,
     leaveCouple,
     chooseWho,
@@ -44,6 +46,7 @@ export default function SettingsScreen() {
     patchPrefs,
     resyncNow,
     resetCoupleCode,
+    switchCouple,
     testRemindersNow,
     nudgePartner,
   } = useApp();
@@ -55,6 +58,7 @@ export default function SettingsScreen() {
   const [syncing, setSyncing] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [nudging, setNudging] = useState(false);
+  const [newInvite, setNewInvite] = useState('');
   const [testingNotif, setTestingNotif] = useState(false);
   const [checkingOta, setCheckingOta] = useState(false);
   const [notifyLine, setNotifyLine] = useState('');
@@ -76,7 +80,7 @@ export default function SettingsScreen() {
 
   const copy = async () => {
     try {
-      await Clipboard.setStringAsync(coupleCode || '');
+      await Clipboard.setStringAsync(inviteMessage(coupleCode));
       setCopied(true);
       setTimeout(() => setCopied(false), 1600);
     } catch (_error) {
@@ -87,7 +91,7 @@ export default function SettingsScreen() {
   const shareCode = async () => {
     try {
       await Share.share({
-        message: `Entra no Nós Dois com o código ${coupleCode} — é o cantinho da gente.`,
+        message: inviteMessage(coupleCode),
       });
     } catch (_error) {
       await softAlert('Não compartilhou', 'Copia o código e manda no WhatsApp.');
@@ -127,19 +131,23 @@ export default function SettingsScreen() {
 
   const resetCode = async () => {
     const choice = await softDialog({
-      title: 'Gerar um código novo?',
-      message:
-        'O código atual não expira. O novo leva os planos deste celular. No outro: sair do espaço e entrar com o código novo.',
+      title: isStrongCode(coupleCode) ? 'Trocar a chave do cantinho?' : 'Trocar por um código forte?',
+      message: `Tudo vai pra um cantinho novo com chave nova, e o código atual para de funcionar. ${other.name} vai ver um aviso e só precisa tocar no link novo — nada se perde.`,
       buttons: [
         { id: 'cancel', label: 'Deixa como está', role: 'cancel' },
-        { id: 'confirm', label: 'Gerar novo', role: 'primary' },
+        { id: 'confirm', label: 'Trocar agora', role: 'primary' },
       ],
     });
     if (choice !== 'confirm' || resetting) return;
     setResetting(true);
     try {
       const next = await resetCoupleCode();
-      await softAlert('Código novinho', `Manda ${next} pro outro celular entrar de novo no cantinho.`);
+      await softAlert(
+        'Chave novinha',
+        next.retired
+          ? `Agora manda o convite novo pra ${other.name} (botão "Mandar convite").`
+          : `Trocou aqui, mas o código antigo ainda não foi desligado (sem internet?). Manda o convite novo pra ${other.name} mesmo assim.`
+      );
     } catch (_error) {
       await softAlert('Não resetou', 'Tenta de novo com internet.');
     } finally {
@@ -175,19 +183,62 @@ export default function SettingsScreen() {
           minimumFontScale={0.7}
           selectable
         >
-          {coupleCode}
+          {formatCoupleCode(coupleCode)}
         </Text>
-        <Text style={styles.codeHint}>{synced ? 'Sincronizado agora' : 'Sem internet agora'} · não expira</Text>
+        <Text style={styles.codeHint}>
+          {syncStatus === 'moved'
+            ? 'Código aposentado'
+            : syncStatus === 'online'
+              ? 'Sincronizado agora'
+              : 'Sem internet agora'}
+          {' · '}final {codeFingerprint(coupleCode)}
+        </Text>
         {presenceLabel ? <Text style={styles.presenceHint}>{presenceLabel}</Text> : null}
       </View>
+      {syncStatus === 'moved' ? (
+        <SettingBlock
+          icon="key-outline"
+          title={`${other.name} trocou a chave`}
+          text="Este código foi desligado. Toca no link novo que chegou, ou cola ele aqui — o que só está neste celular vai junto."
+        >
+          <ThemedTextInput
+            value={newInvite}
+            onChangeText={setNewInvite}
+            placeholder="cola o convite novo"
+            autoCapitalize="none"
+            autoCorrect={false}
+            variant="field"
+            style={styles.inputGap}
+            accessibilityLabel="Convite novo"
+          />
+          <Chip
+            full
+            label="Entrar no cantinho novo"
+            color={colors.teal}
+            onPress={async () => {
+              const check = explainCoupleCode(newInvite);
+              if (!check.ok || check.code === coupleCode) {
+                await softAlert('Convite estranho', check.message || 'Esse ainda é o código antigo.');
+                return;
+              }
+              try {
+                await switchCouple(check.code);
+                setNewInvite('');
+              } catch (_error) {
+                await softAlert('Não entrou', 'Confere a internet e tenta de novo.');
+              }
+            }}
+          />
+        </SettingBlock>
+      ) : null}
       <Group style={styles.groupGap}>
         <ActionRow
           icon={copied ? 'checkmark' : 'copy-outline'}
-          label={copied ? 'Código copiado' : 'Copiar código'}
+          label={copied ? 'Convite copiado' : 'Copiar convite'}
           chevron={false}
           onPress={copy}
         />
-        <ActionRow icon="share-outline" label="Mandar código" onPress={shareCode} />
+        <ActionRow icon="share-outline" label="Mandar convite" onPress={shareCode} />
         <ActionRow
           icon="sync-outline"
           label={syncing ? 'juntando as agendas…' : 'Sincronizar agora'}
@@ -505,7 +556,9 @@ export default function SettingsScreen() {
         />
         <ActionRow
           icon="refresh-outline"
-          label={resetting ? 'trocando o código…' : 'Gerar novo código'}
+          label={
+            resetting ? 'trocando a chave…' : isStrongCode(coupleCode) ? 'Trocar a chave' : 'Trocar por código forte'
+          }
           loading={resetting}
           chevron={false}
           onPress={resetCode}

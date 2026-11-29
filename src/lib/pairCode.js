@@ -1,4 +1,4 @@
-import { normalizeCoupleCode } from './ids';
+import { codeFromInvite, formatCoupleCode, inviteLink, normalizeCoupleCode, STRONG_LEN } from './ids';
 
 /**
  * Valida e explica código do casal em PT-BR acionável.
@@ -10,9 +10,13 @@ export function explainCoupleCode(raw) {
     return {
       ok: false,
       code: '',
-      message: 'Falta o código. Pede para a outra pessoa copiar e te mandar (ex.: ABC-DEF).',
+      message: 'Falta o código. Pede para a outra pessoa te mandar o link ou o código do cantinho.',
     };
   }
+
+  // link de convite / código forte (26) — colar a mensagem inteira também vale
+  const invited = codeFromInvite(typed);
+  if (invited.length === STRONG_LEN) return { ok: true, code: invited, message: '' };
 
   const digits = typed.toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (digits.length < 6) {
@@ -26,7 +30,10 @@ export function explainCoupleCode(raw) {
     return {
       ok: false,
       code: '',
-      message: 'Sobrou algo a mais. Confere se colou só o código, sem mensagem junto.',
+      message:
+        digits.length < STRONG_LEN
+          ? `Código forte incompleto — faltam ${STRONG_LEN - digits.length}. Melhor colar o link inteiro.`
+          : 'Sobrou algo a mais. Confere se colou só o link ou o código, sem mensagem junto.',
     };
   }
 
@@ -52,4 +59,11 @@ export function explainPairNetworkError(err, otherName) {
     return 'Código incompleto. São 6 caracteres, tipo ABC-DEF.';
   }
   return raw || `Não entrou no espaço. Confere o código com ${otherName || 'a outra pessoa'} e tenta outra vez.`;
+}
+
+/** Mensagem de convite: link que abre o app + código de reserva. */
+export function inviteMessage(code) {
+  return `Vem pro nosso cantinho no Nós Dois: ${inviteLink(code)}
+
+Se o link não abrir, cola este código no app: ${formatCoupleCode(code)}`;
 }

@@ -3,6 +3,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { hapticSelect } from '../../lib/haptics';
+import { codeFingerprint, isStrongCode } from '../../lib/ids';
 import { openInfo, openSettings, openTogether } from '../../lib/navigate';
 import { colors, greeting, personName, radius, shadow, space, type } from '../../theme';
 import { QuoteLoader } from '../CuteLoaders';
@@ -68,7 +69,11 @@ export default function HomeHero({ who, compact, season, quotePending, softLine,
           <CoupleAvatars size={compact ? 40 : 46} />
         </View>
         <View style={[styles.heroRow, compact && styles.heroRowStack]}>
-          <StatusPill synced={synced} code={coupleCode} presenceLabel={presenceLabel} />
+          <StatusPill
+            synced={synced}
+            code={isStrongCode(coupleCode) ? `…${codeFingerprint(coupleCode)}` : coupleCode}
+            presenceLabel={presenceLabel}
+          />
           <View style={[styles.heroActions, compact && styles.heroActionsStart]} accessibilityRole="toolbar">
             <HeroIconButton
               icon="information-circle-outline"
