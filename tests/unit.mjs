@@ -34,6 +34,7 @@ import { citySlug, lookupCep } from '../src/lib/location.js';
 import { emptyIdeaForDate } from '../src/lib/emptyIdeas.js';
 import { buildNotificationJobs, handlePlanAction, syncNotifications } from '../src/lib/notifications.js';
 import { onThisDay } from '../src/lib/memories.js';
+import { NEWS, newsMessage, takeUnseenNews } from '../src/lib/changelog.js';
 import { mergeDatePolls, newDatePoll, pollEventId, pollMatches } from '../src/lib/datePolls.js';
 import { mergeQuiz, nextQuizQuestion, QUIZ, quizResults, quizWaiting } from '../src/lib/quiz.js';
 import { formatSeenAgo, isOnline, presenceLine, shouldAnnouncePing, syncLine } from '../src/lib/presence.js';
@@ -979,6 +980,13 @@ const cases = [
     assert.equal(notifScheduled[0].content.categoryIdentifier, 'plan');
     assert.match(notifScheduled[0].content.body, /adiado$/);
     assert.equal(await handlePlanAction({ actionIdentifier: 'default', notification }), null);
+  }),
+
+  test('DI-01: novidades aparecem uma vez por versão', async () => {
+    assert.equal(await takeUnseenNews({ id: 'teste-1', items: [] }), true);
+    assert.equal(await takeUnseenNews({ id: 'teste-1', items: [] }), false);
+    assert.equal(await takeUnseenNews({ id: 'teste-2', items: [] }), true);
+    assert.ok(newsMessage(NEWS).startsWith('• '));
   }),
 
   test('SY-01: merge por campo — título de um e hora do outro sobrevivem; 1.0 continua LWW', () => {

@@ -16,6 +16,8 @@ import { emptyIdeaForDate } from '../lib/emptyIdeas';
 import { daysUntil, nextMilestone } from '../lib/coupleBag';
 import { freeTogetherDays } from '../lib/freeSlots';
 import { onThisDay } from '../lib/memories';
+import { NEWS, newsMessage, takeUnseenNews } from '../lib/changelog';
+import { softDialog } from '../ui/softDialogBus';
 import { openEventForm } from '../lib/navigate';
 import { seasonAccent } from '../lib/seasonTheme';
 import { colors, greetingAside } from '../theme';
@@ -176,6 +178,19 @@ export default function HomeScreen() {
   // items já expande repetições (semanal, fins de semana) — events cru marcava dia ocupado como livre.
   const freeDays = useMemo(() => freeTogetherDays(items, todayISO(), 7).slice(0, 3), [items]);
   const parallax = useParallax();
+
+  // DI-01: novidades uma vez depois da atualização
+  useEffect(() => {
+    if (!who || !coupleCode) return undefined;
+    const timer = setTimeout(() => {
+      takeUnseenNews()
+        .then((fresh) => {
+          if (fresh) softDialog({ title: NEWS.title, message: newsMessage() });
+        })
+        .catch(() => {});
+    }, 1200);
+    return () => clearTimeout(timer);
+  }, [who, coupleCode]);
   const memories = useMemo(() => onThisDay(events, bag && bag.milestones, todayISO()), [events, bag]);
   const weekGlance = items.filter((item) => item && item.date >= todayISO()).slice(0, 3);
   const ideaTitle = extras.dateIdea && extras.dateIdea.title;

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Share, StyleSheet, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { useApp } from '../context/AppContext';
+import { NEWS, newsMessage } from '../lib/changelog';
 import { CITIES } from '../lib/extras';
 import { codeFingerprint, formatCoupleCode, isStrongCode } from '../lib/ids';
 import { explainCoupleCode, inviteMessage } from '../lib/pairCode';
@@ -533,6 +534,11 @@ export default function SettingsScreen() {
         text="O código não expira. O que um coloca, o outro vê em alguns segundos. Lembrete fica neste celular."
       />
       <Group style={styles.groupGap}>
+        <ActionRow
+          icon="sparkles-outline"
+          label="Novidades desta versão"
+          onPress={() => softDialog({ title: NEWS.title, message: newsMessage() })}
+        />
         <ActionRow icon="information-circle-outline" label="Abrir o guia do app" onPress={() => openInfo()} />
         <ActionRow
           icon="cloud-download-outline"
