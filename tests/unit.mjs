@@ -36,7 +36,7 @@ import { buildNotificationJobs, syncNotifications } from '../src/lib/notificatio
 import { onThisDay } from '../src/lib/memories.js';
 import { formatSeenAgo, isOnline, presenceLine, shouldAnnouncePing, syncLine } from '../src/lib/presence.js';
 import { explainCoupleCode, explainPairNetworkError } from '../src/lib/pairCode.js';
-import { questionForDate } from '../src/lib/dailyQuestions.js';
+import { answeredHistory, QUESTION_DECKS, questionForDate, questionOfDay } from '../src/lib/dailyQuestions.js';
 import { seasonAccent } from '../src/lib/seasonTheme.js';
 import {
   dailyStreak,
@@ -885,6 +885,30 @@ const cases = [
       ]
     );
     assert.deepEqual(onThisDay(null, undefined, '2026-01-01'), []);
+  }),
+
+  test('JO-01: decks, pergunta fixa depois da 1ª resposta, histórico só com os dois e merge do deck', () => {
+    assert.equal(questionForDate('2026-03-01'), questionForDate('2026-03-01', 'leves'), 'leves = deck da 1.0');
+    assert.ok(QUESTION_DECKS.futuro.questions.includes(questionForDate('2026-03-01', 'futuro')));
+    assert.equal(questionForDate('2026-03-01', 'inexistente'), questionForDate('2026-03-01'));
+    const day = { erica: { text: 'oi', at: 1, q: 'Pergunta X?' } };
+    assert.equal(questionOfDay(day, '2026-03-01', 'futuro'), 'Pergunta X?');
+    assert.equal(questionOfDay({}, '2026-03-01', 'futuro'), questionForDate('2026-03-01', 'futuro'));
+    const log = {
+      '2026-02-27': { elias: { text: 'a', q: 'Q1' }, erica: { text: 'b' } },
+      '2026-02-28': { elias: { text: 'só eu' } },
+      '2026-03-01': { elias: { text: 'hoje' }, erica: { text: 'hoje2' } },
+    };
+    assert.deepEqual(answeredHistory(log, '2026-03-01'), [{ date: '2026-02-27', q: 'Q1', elias: 'a', erica: 'b' }]);
+    const a = { qDeck: { id: 'futuro', updatedAt: 5 } };
+    const b = { qDeck: { id: 'memorias', updatedAt: 9 } };
+    assert.equal(mergeBag(a, b).qDeck.id, 'memorias');
+    assert.equal(mergeBag(b, a).qDeck.id, 'memorias');
+    assert.equal(mergeBag(a, {}).qDeck.id, 'futuro', 'bag sem qDeck (1.0) não apaga a escolha');
+    assert.equal(mergeBag({}, a).qDeck.id, 'futuro');
+    // resposta com q sobrevive ao merge
+    const m = mergeBag({ dailyLog: { d: { elias: { text: 'x', at: 2, q: 'Q' } } } }, { dailyLog: { d: {} } });
+    assert.equal(m.dailyLog.d.elias.q, 'Q');
   }),
 
   test('SY-01: merge por campo — título de um e hora do outro sobrevivem; 1.0 continua LWW', () => {

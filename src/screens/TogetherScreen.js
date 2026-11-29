@@ -1,18 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Platform, Share, StyleSheet, Text, View } from 'react-native';
 import { useApp } from '../context/AppContext';
-import { dailyStreak, daysUntil, newCapsule, newList, newMilestone, newWish, nextMilestone } from '../lib/coupleBag';
-import { questionForDate } from '../lib/dailyQuestions';
+import { daysUntil, newCapsule, newList, newMilestone, newWish, nextMilestone } from '../lib/coupleBag';
 import { todayISO, formatLong, isValidISODate, visibleItems } from '../lib/dates';
 import { freeTogetherDays } from '../lib/freeSlots';
 import { eventsToIcs } from '../lib/ics';
 import { openEventForm } from '../lib/navigate';
 import { seasonAccent } from '../lib/seasonTheme';
 import { uid } from '../lib/ids';
-import { colors, otherPerson, personName, radius, space, type } from '../theme';
+import { colors, personName, radius, space, type } from '../theme';
 import { Screen } from '../ui/layout';
 import MemoriesTimeline from '../ui/MemoriesTimeline';
 import ThemedTextInput from '../ui/ThemedTextInput';
+import DailyQuestion from '../ui/together/DailyQuestion';
 import { Button, Chip, ChipRow, SettingBlock } from '../ui/primitives';
 import { softAlert, softConfirm } from '../ui/softDialogBus';
 
@@ -26,9 +26,7 @@ function Section({ icon = 'heart-outline', title, text, children }) {
 
 export default function TogetherScreen() {
   const { who, events, bag, updateBag } = useApp();
-  const other = otherPerson(who);
   const today = todayISO();
-  const [answerDraft, setAnswerDraft] = useState('');
   const [listName, setListName] = useState('');
   const [itemDraft, setItemDraft] = useState('');
   const [wishDraft, setWishDraft] = useState('');
@@ -56,14 +54,6 @@ export default function TogetherScreen() {
   // Expande repetições: plano semanal/fim de semana também ocupa o dia.
   const freeDays = freeTogetherDays(visibleItems(events), today, 10).slice(0, 4);
   const season = seasonAccent(bag.seasonTheme);
-  const qText = (bag.dailyQ && bag.dailyQ.date === today && bag.dailyQ.question) || questionForDate(today);
-  // dailyQ (formato antigo, só hoje) entra por baixo do dailyLog pra não perder resposta de versão velha
-  const legacy = (bag.dailyQ && bag.dailyQ.date === today && bag.dailyQ.answers) || {};
-  const todayLog = { ...legacy, ...((bag.dailyLog || {})[today] || {}) };
-  const myAnswer = todayLog[who];
-  const theirAnswer = todayLog[other.id];
-  const bothAnswered = !!(myAnswer && theirAnswer);
-  const streak = dailyStreak({ ...(bag.dailyLog || {}), [today]: todayLog }, today);
   const matches = Object.entries(bag.ideaVotes || {})
     .filter(([, v]) => v && v.elias === 'like' && v.erica === 'like')
     .map(([key]) => key);
@@ -161,35 +151,6 @@ export default function TogetherScreen() {
     setCapsuleDraft('');
     setCapsuleDate('');
     await softAlert('Cápsula guardada', 'O outro só lê no dia combinado.');
-  };
-
-  const answerDaily = async (text) => {
-    const answerText = text.trim();
-    if (!answerText) {
-      await softAlert('Falta a resposta', 'Escreve qualquer coisinha — só revela quando os dois responderem.');
-      return false;
-    }
-    await updateBag((prev) => {
-      const answer = { text: answerText, at: Date.now() };
-      const base =
-        prev.dailyQ && prev.dailyQ.date === today
-          ? prev.dailyQ
-          : { date: today, question: qText, answers: {}, updatedAt: Date.now() };
-      return {
-        ...prev,
-        dailyQ: {
-          ...base,
-          question: qText,
-          updatedAt: Date.now(),
-          answers: { ...(base.answers || {}), [who]: answer },
-        },
-        dailyLog: {
-          ...(prev.dailyLog || {}),
-          [today]: { ...((prev.dailyLog || {})[today] || {}), [who]: answer },
-        },
-      };
-    });
-    return true;
   };
 
   const exportIcs = async () => {
@@ -313,42 +274,7 @@ export default function TogetherScreen() {
         </ChipRow>
       </Section>
 
-      <Section icon="chatbubble-ellipses-outline" title="Pergunta do dia" text={qText}>
-        <Text style={styles.streak} accessibilityLabel={streak ? `Sequência de ${streak} dias` : 'Sem sequência ainda'}>
-          {streak
-            ? `🔥 ${streak} ${streak === 1 ? 'dia seguido' : 'dias seguidos'} respondendo juntos`
-            : 'Respondam no mesmo dia pra começar uma sequência.'}
-        </Text>
-        {myAnswer ? (
-          <Text style={styles.meta}>Você: {myAnswer.text}</Text>
-        ) : (
-          <View>
-            <ThemedTextInput
-              variant="field"
-              style={styles.inputGap}
-              placeholder="Sua resposta…"
-              accessibilityLabel="Sua resposta da pergunta do dia"
-              value={answerDraft}
-              onChangeText={setAnswerDraft}
-              placeholderTextColor={colors.muted}
-            />
-            <Button
-              style={styles.btnGap}
-              label="Responder"
-              onPress={async () => {
-                if (await answerDaily(answerDraft)) setAnswerDraft('');
-              }}
-            />
-          </View>
-        )}
-        {bothAnswered ? (
-          <Text style={styles.reveal}>
-            {other.name}: {theirAnswer.text}
-          </Text>
-        ) : myAnswer ? (
-          <Text style={styles.meta}>Esperando {other.name} responder pra revelar.</Text>
-        ) : null}
-      </Section>
+      <DailyQuestion who={who} bag={bag} updateBag={updateBag} today={today} />
 
       <Section icon="list-outline" title="Listas a dois" text="Mercado, filmes, afazeres…">
         <ThemedTextInput
@@ -579,8 +505,6 @@ const styles = StyleSheet.create({
   inputGap: { marginTop: space.md },
   btnGap: { marginTop: space.md },
   meta: { ...type.meta, marginTop: space.sm },
-  streak: { ...type.label, color: colors.ink, marginTop: space.sm },
-  reveal: { ...type.body, marginTop: space.sm, color: colors.roseDark, fontWeight: '600' },
   card: {
     marginTop: space.md,
     padding: space.md,

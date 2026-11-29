@@ -13,6 +13,7 @@ export function emptyBag() {
     dateNight: { perWeek: 1, updatedAt: 0 },
     dailyQ: null,
     dailyLog: {},
+    qDeck: { id: 'leves', updatedAt: 0 },
     eventReads: {},
     seasonTheme: 'auto',
     deletedIds: [],
@@ -103,6 +104,15 @@ function mergeVotes(left, right) {
   return out;
 }
 
+/** Objeto inteiro com updatedAt: o mais novo vence (empate = direita, igual ao resto do bag). */
+function lww(a, b, fallback) {
+  const l = asObject(a, null);
+  const r = asObject(b, null);
+  if (!l) return r || fallback;
+  if (!r) return l;
+  return (r.updatedAt || 0) >= (l.updatedAt || 0) ? r : l;
+}
+
 export function mergeBag(leftRaw, rightRaw) {
   const left = { ...emptyBag(), ...asObject(leftRaw, emptyBag()) };
   const right = { ...emptyBag(), ...asObject(rightRaw, emptyBag()) };
@@ -143,6 +153,7 @@ export function mergeBag(leftRaw, rightRaw) {
     dateNight: (rightNight.updatedAt || 0) >= (leftNight.updatedAt || 0) ? rightNight : leftNight,
     dailyQ,
     dailyLog: mergeDailyLog(left.dailyLog, right.dailyLog),
+    qDeck: lww(left.qDeck, right.qDeck, emptyBag().qDeck),
     eventReads: mergeReads(left.eventReads, right.eventReads),
     seasonTheme:
       (right.seasonUpdatedAt || 0) >= (left.seasonUpdatedAt || 0)
