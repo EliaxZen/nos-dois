@@ -33,6 +33,7 @@ import {
   subscribeEvents,
   touchPresence,
 } from '../lib/sync';
+import { pushWidgetSnapshot } from '../lib/widgetSnapshot';
 const PROFILE_KEY = 'nosdois:profile';
 const SEEN_PINGS_KEY = 'nosdois:seenPings';
 const AppContext = createContext(null);
@@ -180,6 +181,14 @@ export function AppProvider({ children }) {
       if (unsubStatus) unsubStatus();
     };
   }, [coupleCode, who]);
+
+  useEffect(() => {
+    if (!coupleCode) return;
+    pushWidgetSnapshot(
+      events.filter((item) => !item || !item.privateDraft || item.createdBy === who),
+      bag
+    ).catch(() => {});
+  }, [coupleCode, who, events, bag]);
 
   useEffect(() => {
     if (!coupleCode || !who) return undefined;

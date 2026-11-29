@@ -62,7 +62,25 @@
       "expo-updates",
       "expo-system-ui",
       "./plugins/withForceLightTheme.js",
-      "expo-font"
+      "expo-font",
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "HojeADois",
+              "label": "Hoje a dois",
+              "description": "Próximos planos e contagem pra próxima data especial",
+              "minWidth": "180dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 3,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000
+            }
+          ]
+        }
+      ]
     ],
     "extra": {
       "router": {
