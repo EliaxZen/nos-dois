@@ -138,6 +138,51 @@ function updateLocal(code, mutate) {
   return run;
 }
 
+const META = new Set(['id', 'updatedAt', 'fieldAt', 'fieldStamp']);
+
+/**
+ * Hora de cada campo. `fieldStamp === updatedAt` prova que quem gravou conhece fieldAt;
+ * versão gravada pela 1.0 (stamp velho) vale inteira no updatedAt dela = LWW de antes.
+ */
+function fieldTime(v, key) {
+  const fresh = v.fieldAt && v.fieldStamp === v.updatedAt;
+  const t = fresh ? v.fieldAt[key] : undefined;
+  return typeof t === 'number' ? t : v.updatedAt || 0;
+}
+
+function tieWins(a, b) {
+  return JSON.stringify(b === undefined ? null : b) >= JSON.stringify(a === undefined ? null : a);
+}
+
+/** SY-01: merge campo a campo — título de um e hora do outro, editados ao mesmo tempo, sobrevivem os dois. */
+export function mergeEvent(a, b) {
+  if (!a) return b;
+  if (!b) return a;
+  const out = {};
+  const fieldAt = {};
+  new Set([...Object.keys(a), ...Object.keys(b)]).forEach((key) => {
+    if (META.has(key)) return;
+    const ta = fieldTime(a, key);
+    const tb = fieldTime(b, key);
+    const pick = tb > ta || (tb === ta && tieWins(a[key], b[key])) ? b : a;
+    fieldAt[key] = Math.max(ta, tb);
+    if (key in pick) out[key] = pick[key];
+  });
+  const updatedAt = Math.max(a.updatedAt || 0, b.updatedAt || 0);
+  return { ...out, id: a.id, updatedAt, fieldAt, fieldStamp: updatedAt };
+}
+
+/** Marca na versão nova só os campos que mudaram; os outros mantêm a hora antiga. */
+export function stampEvent(prev, next, now = Date.now()) {
+  const fieldAt = {};
+  Object.keys({ ...(prev || {}), ...next }).forEach((key) => {
+    if (META.has(key)) return;
+    const same = prev && JSON.stringify(prev[key]) === JSON.stringify(next[key]);
+    fieldAt[key] = same ? fieldTime(prev, key) : now;
+  });
+  return { ...next, updatedAt: now, fieldAt, fieldStamp: now };
+}
+
 export function mergeStates(local, remote) {
   const left = asObject(local, emptyState());
   const right = asObject(remote, emptyState());
@@ -145,10 +190,7 @@ export function mergeStates(local, remote) {
   const map = new Map();
   [...asArray(left.events), ...asArray(right.events)].forEach((event) => {
     if (!event || !event.id || deleted.has(event.id)) return;
-    const prev = map.get(event.id);
-    if (!prev || (event.updatedAt || 0) >= (prev.updatedAt || 0)) {
-      map.set(event.id, event);
-    }
+    map.set(event.id, mergeEvent(map.get(event.id), event));
   });
   return {
     // desempate por id: ordem estável nos dois celulares, senão cada pull achava diferença e regravava
@@ -438,8 +480,10 @@ export async function saveEvent(code, event) {
   await push(code, (current) => ({
     ...current,
     events: current.events.some((item) => item.id === payload.id)
-      ? current.events.map((item) => (item.id === payload.id ? { ...item, ...payload } : item))
-      : [...current.events, payload],
+      ? current.events.map((item) =>
+          item.id === payload.id ? stampEvent(item, { ...item, ...payload }, payload.updatedAt) : item
+        )
+      : [...current.events, stampEvent(null, payload, payload.updatedAt)],
     updatedAt: Date.now(),
   }));
   return payload.id;

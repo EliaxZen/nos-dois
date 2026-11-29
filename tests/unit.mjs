@@ -54,11 +54,13 @@ import { decryptState, deriveKey, encryptState } from '../src/lib/cryptoSync.js'
 import {
   carryCouple,
   copyCouple,
+  mergeEvent,
   mergeStates,
   patchBag,
   resyncCouple,
   rotateCouple,
   saveEvent,
+  stampEvent,
 } from '../src/lib/sync.js';
 import { colors, otherPerson, people, personColor, personName } from '../src/theme/index.js';
 
@@ -843,6 +845,35 @@ const cases = [
       globalThis.fetch = realFetch;
     }
   }),
+  test('SY-01: merge por campo — título de um e hora do outro sobrevivem; 1.0 continua LWW', () => {
+    const base = stampEvent(null, { id: 'f', title: 'Jantar', time: '19:00', notes: '' }, 100);
+    const a = stampEvent(base, { ...base, title: 'Jantar japonês' }, 200);
+    const b = stampEvent(base, { ...base, time: '20:30' }, 300);
+    for (const m of [mergeEvent(a, b), mergeEvent(b, a)]) {
+      assert.equal(m.title, 'Jantar japonês');
+      assert.equal(m.time, '20:30');
+      assert.equal(m.updatedAt, 300);
+    }
+    assert.deepEqual(mergeEvent(a, b), mergeEvent(b, a), 'comutativo');
+    assert.deepEqual(mergeEvent(mergeEvent(a, b), b), mergeEvent(a, b), 'idempotente');
+    // mesmo campo nos dois: o mais novo ganha
+    const c = stampEvent(base, { ...base, title: 'Pizza' }, 250);
+    assert.equal(mergeEvent(a, c).title, 'Pizza');
+    // celular na 1.0 grava { ...item, ...payload } com fieldAt velho: vale inteiro no updatedAt dele
+    const legacy = { ...a, title: 'Do celular velho', time: '18:00', updatedAt: 400 };
+    const m = mergeEvent(b, legacy);
+    assert.equal(m.title, 'Do celular velho');
+    assert.equal(m.time, '18:00');
+    // eventos antigos sem fieldAt: igual ao LWW de antes
+    const o1 = { id: 'o', title: 'velho', updatedAt: 1 };
+    const o2 = { id: 'o', title: 'novo', updatedAt: 2 };
+    assert.equal(mergeEvent(o1, o2).title, 'novo');
+    assert.equal(mergeEvent(o2, o1).title, 'novo');
+    const st = mergeStates({ events: [a] }, { events: [b] });
+    assert.equal(st.events[0].title, 'Jantar japonês');
+    assert.equal(st.events[0].time, '20:30');
+  }),
+
   test('PR-01: código forte — 130 bits, docId não entrega a chave, convite ida e volta', () => {
     const seen = new Set();
     for (let i = 0; i < 30; i += 1) {
