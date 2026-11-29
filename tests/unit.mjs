@@ -11,7 +11,7 @@ import { formatSeenAgo, isOnline, presenceLine, shouldAnnouncePing } from '../sr
 import { explainCoupleCode, explainPairNetworkError } from '../src/lib/pairCode.js';
 import { questionForDate } from '../src/lib/dailyQuestions.js';
 import { seasonAccent } from '../src/lib/seasonTheme.js';
-import { daysUntil, markRemovedListItems, mergeBag, newMilestone, nextMilestone } from '../src/lib/coupleBag.js';
+import { dailyStreak, daysUntil, markRemovedListItems, mergeBag, mergeDailyLog, newMilestone, nextMilestone } from '../src/lib/coupleBag.js';
 import { freeTogetherDays } from '../src/lib/freeSlots.js';
 import { eventsToIcs } from '../src/lib/ics.js';
 import { DEFAULT_PREFS, mergePrefs, normalizeRepeat, REPEAT_OPTIONS, repeatLabel } from '../src/lib/options.js';
@@ -362,6 +362,22 @@ const cases = [
     assert.equal(merged.pushTokens.elias.token, 'tok-e');
     assert.equal(merged.pushTokens.erica.token, 'tok-r');
     assert.equal(merged.ping.id, 'p2');
+  }),
+
+  test('bag: pergunta do dia, streak e merge sem perder resposta', () => {
+    const ans = (text, at) => ({ text, at });
+    const phoneE = { dailyLog: { '2026-11-26': { elias: ans('a', 1) }, '2026-11-27': { elias: ans('b', 2), erica: ans('c', 3) } } };
+    const phoneR = { dailyLog: { '2026-11-26': { erica: ans('d', 4) }, '2026-11-27': { erica: ans('c2', 9) } } };
+    const merged = mergeBag(phoneE, phoneR).dailyLog;
+    assert.equal(merged['2026-11-26'].elias.text, 'a');
+    assert.equal(merged['2026-11-26'].erica.text, 'd');
+    assert.equal(merged['2026-11-27'].erica.text, 'c2');
+    assert.deepEqual(mergeDailyLog(merged, phoneE.dailyLog), merged);
+    // hoje (28) em aberto não quebra: 26 e 27 completos = 2
+    assert.equal(dailyStreak(merged, '2026-11-28'), 2);
+    assert.equal(dailyStreak({ ...merged, '2026-11-28': { elias: ans('x', 5), erica: ans('y', 6) } }, '2026-11-28'), 3);
+    assert.equal(dailyStreak(merged, '2026-12-05'), 0);
+    assert.equal(dailyStreak({}, '2026-11-28'), 0);
   }),
 
   test('bag: milestone, livres e ics', () => {

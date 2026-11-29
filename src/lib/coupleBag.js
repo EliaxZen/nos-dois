@@ -1,4 +1,4 @@
-import { isValidISODate } from './dates.js';
+import { addDays, isValidISODate } from './dates.js';
 import { uid } from './ids.js';
 import { asArray, asObject } from './safe.js';
 
@@ -12,6 +12,7 @@ export function emptyBag() {
     ideaVotes: {},
     dateNight: { perWeek: 1, updatedAt: 0 },
     dailyQ: null,
+    dailyLog: {},
     eventReads: {},
     seasonTheme: 'auto',
     deletedIds: [],
@@ -141,6 +142,7 @@ export function mergeBag(leftRaw, rightRaw) {
     ideaVotes: mergeVotes(left.ideaVotes, right.ideaVotes),
     dateNight: (rightNight.updatedAt || 0) >= (leftNight.updatedAt || 0) ? rightNight : leftNight,
     dailyQ,
+    dailyLog: mergeDailyLog(left.dailyLog, right.dailyLog),
     eventReads: mergeReads(left.eventReads, right.eventReads),
     seasonTheme:
       (right.seasonUpdatedAt || 0) >= (left.seasonUpdatedAt || 0)
@@ -148,6 +150,39 @@ export function mergeBag(leftRaw, rightRaw) {
         : left.seasonTheme || 'auto',
     seasonUpdatedAt: Math.max(left.seasonUpdatedAt || 0, right.seasonUpdatedAt || 0),
   };
+}
+
+/** Histórico das respostas: { 'AAAA-MM-DD': { elias: {text, at}, erica: {text, at} } } — por data e por pessoa, a mais nova vence. */
+export function mergeDailyLog(left, right) {
+  const out = {};
+  const l = asObject(left, {});
+  const r = asObject(right, {});
+  [...new Set([...Object.keys(l), ...Object.keys(r)])].sort().slice(-400).forEach((date) => {
+    const a = asObject(l[date], {});
+    const b = asObject(r[date], {});
+    const day = {};
+    ['elias', 'erica'].forEach((id) => {
+      const answer = mergeAnswer(a[id], b[id]);
+      if (answer) day[id] = answer;
+    });
+    out[date] = day;
+  });
+  return out;
+}
+
+/** Dias seguidos em que os dois responderam. Hoje ainda em aberto não quebra a sequência. */
+export function dailyStreak(log, todayIso) {
+  const both = (iso) => {
+    const day = asObject(asObject(log, {})[iso], {});
+    return !!(day.elias && day.elias.text && day.erica && day.erica.text);
+  };
+  let day = both(todayIso) ? todayIso : addDays(todayIso, -1);
+  let count = 0;
+  while (both(day)) {
+    count += 1;
+    day = addDays(day, -1);
+  }
+  return count;
 }
 
 function mergeAnswer(a, b) {
