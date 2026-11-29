@@ -16,6 +16,7 @@ import { freeTogetherDays } from '../src/lib/freeSlots.js';
 import { eventsToIcs } from '../src/lib/ics.js';
 import { DEFAULT_PREFS, mergePrefs, normalizeRepeat, REPEAT_OPTIONS, repeatLabel } from '../src/lib/options.js';
 import { asArray, asObject, fetchJson, parseJson, runSafe, runSafeAsync } from '../src/lib/safe.js';
+import { decryptState, deriveKey, encryptState } from '../src/lib/cryptoSync.js';
 import { copyCouple, mergeStates, patchBag, resyncCouple, saveEvent } from '../src/lib/sync.js';
 import { colors, otherPerson, people, personColor, personName } from '../src/theme/index.js';
 
@@ -721,10 +722,11 @@ const cases = [
       if (!snapshot) return { status: 404, ok: false, text: async () => '' };
       return { status: 200, ok: true, text: async () => snapshot };
     };
-    const remoteIds = (code) =>
-      JSON.parse(docs.get(code.replace('-', '')))
-        .events.map((e) => e.id)
-        .sort();
+    const remoteIds = async (code) => {
+      const id = code.replace('-', '');
+      const state = decryptState(await deriveKey(id), JSON.parse(docs.get(id)));
+      return state.events.map((e) => e.id).sort();
+    };
     try {
       const code = 'RAC-EAA';
       let release;
@@ -739,13 +741,14 @@ const cases = [
       await slow;
       const after = await resyncCouple(code);
       assert.ok(after.events.some((e) => e.id === 'e1'));
-      assert.deepEqual(remoteIds(code), ['e1']);
+      assert.deepEqual(await remoteIds(code), ['e1']);
 
-      const partner = JSON.parse(docs.get('RACEAA'));
+      const key = await deriveKey('RACEAA');
+      const partner = decryptState(key, JSON.parse(docs.get('RACEAA')));
       partner.events.push({ id: 'p1', title: 'Do outro', date: '2026-11-03', updatedAt: 6 });
-      docs.set('RACEAA', JSON.stringify(partner));
+      docs.set('RACEAA', JSON.stringify(encryptState(key, partner)));
       await saveEvent(code, { id: 'e2', title: 'Meu', date: '2026-11-04', updatedAt: 7 });
-      assert.deepEqual(remoteIds(code), ['e1', 'e2', 'p1']);
+      assert.deepEqual(await remoteIds(code), ['e1', 'e2', 'p1']);
 
       garbage = true;
       const before = posts;
@@ -757,7 +760,7 @@ const cases = [
       await patchBag(code, (prev) => ({ ...prev, milestones: [newMilestone({ title: 'Nós', date: '2020-01-01' })] }));
       const next = await copyCouple(code, 'NEW-CAA');
       assert.equal(next.bag.milestones.length, 1);
-      assert.equal(JSON.parse(docs.get('NEWCAA')).bag.milestones.length, 1);
+      assert.equal(decryptState(await deriveKey('NEWCAA'), JSON.parse(docs.get('NEWCAA'))).bag.milestones.length, 1);
     } finally {
       globalThis.fetch = realFetch;
     }

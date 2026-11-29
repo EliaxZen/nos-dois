@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { emptyBag, markRemovedListItems, mergeBag } from './coupleBag';
+import { decryptState, deriveKey, encryptState } from './cryptoSync';
 import { coupleDocId, uid } from './ids';
 import { asArray, asObject, fetchJson, parseJson, runSafe } from './safe';
 
@@ -177,6 +178,13 @@ function sameEvents(a, b) {
   }
 }
 
+class CryptoError extends Error {
+  constructor() {
+    super('não foi possível decifrar a nuvem');
+    this.name = 'CryptoError';
+  }
+}
+
 async function request(code, options = {}) {
   const id = coupleDocId(code);
   if (!id) return emptyState();
@@ -186,7 +194,7 @@ async function request(code, options = {}) {
       Accept: 'application/json',
       'Content-Type': 'application/json',
     },
-    body: options.body ? JSON.stringify(options.body) : undefined,
+    body: options.body ? JSON.stringify(encryptState(await deriveKey(id), options.body)) : undefined,
     timeoutMs: 10000,
     empty: '',
     asText: true,
@@ -194,7 +202,15 @@ async function request(code, options = {}) {
   if (options.method === 'POST') return null;
   if (!text) return emptyState();
   // 200 com lixo/erro não pode virar "nuvem vazia" e ser sobrescrito pelo local
-  const parsed = parseJson(text, null);
+  let parsed = parseJson(text, null);
+  // v2: envelope cifrado; sem `enc` = legado em texto puro (o próximo post já sobe cifrado)
+  if (parsed && typeof parsed === 'object' && typeof parsed.enc === 'string') {
+    try {
+      parsed = decryptState(await deriveKey(id), parsed);
+    } catch (_error) {
+      throw new CryptoError();
+    }
+  }
   if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.events)) {
     throw new Error('resposta inválida da nuvem');
   }
@@ -216,8 +232,9 @@ async function pull(code) {
   let remote;
   try {
     remote = await request(code);
-  } catch (_error) {
-    emitStatus('offline');
+  } catch (error) {
+    // falha ao decifrar: nunca sobrescreve/apaga o local, só sinaliza erro
+    emitStatus(error instanceof CryptoError ? 'error' : 'offline');
     return readLocal(code);
   }
   emitStatus('online');
