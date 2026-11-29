@@ -1,5 +1,6 @@
 import { addDays, isValidISODate } from './dates.js';
 import { uid } from './ids.js';
+import { mergeDatePolls } from './datePolls.js';
 import { mergeQuiz } from './quiz.js';
 import { asArray, asObject } from './safe.js';
 
@@ -16,6 +17,7 @@ export function emptyBag() {
     dailyLog: {},
     qDeck: { id: 'leves', updatedAt: 0 },
     quiz: {},
+    datePolls: [],
     eventReads: {},
     seasonTheme: 'auto',
     deletedIds: [],
@@ -144,6 +146,10 @@ export function mergeBag(leftRaw, rightRaw) {
       if (m.deleted) tombstones.add(m.id);
     });
   });
+  const polls = mergeDatePolls(left.datePolls, right.datePolls);
+  polls.forEach((p) => {
+    if (p.deleted) tombstones.add(p.id);
+  });
   const alive = (key) => lists[key].filter((m) => !tombstones.has(m.id));
   return {
     milestones: alive('milestones'),
@@ -157,6 +163,7 @@ export function mergeBag(leftRaw, rightRaw) {
     dailyLog: mergeDailyLog(left.dailyLog, right.dailyLog),
     qDeck: lww(left.qDeck, right.qDeck, emptyBag().qDeck),
     quiz: mergeQuiz(left.quiz, right.quiz),
+    datePolls: polls.filter((p) => !tombstones.has(p.id)).slice(-30),
     eventReads: mergeReads(left.eventReads, right.eventReads),
     seasonTheme:
       (right.seasonUpdatedAt || 0) >= (left.seasonUpdatedAt || 0)

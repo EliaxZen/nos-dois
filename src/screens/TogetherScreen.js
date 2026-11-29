@@ -14,6 +14,7 @@ import MemoriesTimeline from '../ui/MemoriesTimeline';
 import ThemedTextInput from '../ui/ThemedTextInput';
 import DailyQuestion from '../ui/together/DailyQuestion';
 import QuizCard from '../ui/together/QuizCard';
+import DatePolls from '../ui/together/DatePolls';
 import { Button, Chip, ChipRow, SettingBlock } from '../ui/primitives';
 import { softAlert, softConfirm } from '../ui/softDialogBus';
 
@@ -26,7 +27,7 @@ function Section({ icon = 'heart-outline', title, text, children }) {
 }
 
 export default function TogetherScreen() {
-  const { who, events, bag, updateBag } = useApp();
+  const { who, events, bag, updateBag, upsertEvent } = useApp();
   const today = todayISO();
   const [listName, setListName] = useState('');
   const [itemDraft, setItemDraft] = useState('');
@@ -278,6 +279,8 @@ export default function TogetherScreen() {
       <DailyQuestion who={who} bag={bag} updateBag={updateBag} today={today} />
 
       <QuizCard who={who} bag={bag} updateBag={updateBag} />
+
+      <DatePolls who={who} bag={bag} updateBag={updateBag} events={events} upsertEvent={upsertEvent} today={today} />
 
       <Section icon="list-outline" title="Listas a dois" text="Mercado, filmes, afazeres…">
         <ThemedTextInput

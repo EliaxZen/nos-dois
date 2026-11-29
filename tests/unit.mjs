@@ -34,6 +34,7 @@ import { citySlug, lookupCep } from '../src/lib/location.js';
 import { emptyIdeaForDate } from '../src/lib/emptyIdeas.js';
 import { buildNotificationJobs, syncNotifications } from '../src/lib/notifications.js';
 import { onThisDay } from '../src/lib/memories.js';
+import { mergeDatePolls, newDatePoll, pollEventId, pollMatches } from '../src/lib/datePolls.js';
 import { mergeQuiz, nextQuizQuestion, QUIZ, quizResults, quizWaiting } from '../src/lib/quiz.js';
 import { formatSeenAgo, isOnline, presenceLine, shouldAnnouncePing, syncLine } from '../src/lib/presence.js';
 import { explainCoupleCode, explainPairNetworkError } from '../src/lib/pairCode.js';
@@ -930,6 +931,34 @@ const cases = [
     assert.equal(res[0].theyGotIt, false);
     assert.equal(nextQuizQuestion(m, 'elias').id, QUIZ[1].id);
     assert.equal(nextQuizQuestion(null, 'erica').id, QUIZ[0].id);
+  }),
+
+  test('AG-01: votação de datas — votos dos dois se juntam, fechar não reabre, apagar não ressuscita', () => {
+    const poll = newDatePoll({
+      title: 'Cinema',
+      by: 'elias',
+      options: [{ date: '2026-12-05', time: '19:30' }, { date: '2026-12-06' }, { date: 'lixo' }],
+    });
+    assert.equal(poll.options.length, 2, 'data inválida fica de fora');
+    const [o1, o2] = poll.options;
+    const phoneE = { ...poll, votes: { elias: { picks: { [o1.id]: true }, at: 10 } } };
+    const phoneR = { ...poll, votes: { erica: { picks: { [o1.id]: true, [o2.id]: true }, at: 11 } } };
+    const m1 = mergeBag({ datePolls: [phoneE] }, { datePolls: [phoneR] }).datePolls;
+    const m2 = mergeBag({ datePolls: [phoneR] }, { datePolls: [phoneE] }).datePolls;
+    assert.deepEqual(m1, m2, 'comutativo');
+    assert.ok(m1[0].votes.elias && m1[0].votes.erica, 'nenhum voto perdido');
+    assert.deepEqual(pollMatches(m1[0]).map((o) => o.id), [o1.id]);
+    const closed = { ...m1[0], closed: { optionId: o1.id, by: 'erica', at: 20 } };
+    const stale = { ...m1[0], votes: { ...m1[0].votes, elias: { picks: {}, at: 30 } } };
+    const m3 = mergeDatePolls([closed], [stale])[0];
+    assert.equal(m3.closed.optionId, o1.id, 'cópia velha sem closed não reabre');
+    assert.deepEqual(m3.votes.elias.picks, {}, 'voto mais novo vale');
+    assert.equal(pollEventId(poll), `poll-${poll.id}`, 'fechar nos dois = mesmo plano');
+    const gone = mergeBag({ datePolls: [{ ...poll, deleted: true, updatedAt: 99 }] }, { datePolls: [poll] });
+    assert.equal(gone.datePolls.length, 0);
+    assert.ok(gone.deletedIds.includes(poll.id));
+    assert.equal(mergeBag(gone, { datePolls: [poll] }).datePolls.length, 0, 'lápide segura');
+    assert.equal(mergeBag({ datePolls: [poll] }, {}).datePolls.length, 1, 'bag da 1.0 não apaga');
   }),
 
   test('SY-01: merge por campo — título de um e hora do outro sobrevivem; 1.0 continua LWW', () => {
