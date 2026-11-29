@@ -55,7 +55,11 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Para puxar o clima, o ar e o horário do sol da cidade certa."
+          "locationWhenInUsePermission": "Para puxar o clima, o ar e o horário do sol da cidade certa.",
+          "locationAlwaysAndWhenInUsePermission": "Para avisar “Chegou perto de…” quando vocês chegarem ao lugar de um plano, mesmo com o app fechado. Sua posição fica só neste celular.",
+          "locationAlwaysPermission": "Para avisar “Chegou perto de…” quando vocês chegarem ao lugar de um plano, mesmo com o app fechado. Sua posição fica só neste celular.",
+          "isAndroidBackgroundLocationEnabled": true,
+          "isIosBackgroundLocationEnabled": true
         }
       ],
       "expo-router",

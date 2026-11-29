@@ -51,6 +51,7 @@ import {
   nextMilestone,
 } from '../src/lib/coupleBag.js';
 import { freeTogetherDays } from '../src/lib/freeSlots.js';
+import { GEO_MAX_REGIONS, GEO_RADIUS_M, pickGeofenceRegions } from '../src/lib/geofenceRegions.js';
 import { eventsToIcs } from '../src/lib/ics.js';
 import { DEFAULT_PREFS, mergePrefs, normalizeRepeat, REPEAT_OPTIONS, repeatLabel } from '../src/lib/options.js';
 import { asArray, asObject, fetchJson, parseJson, runSafe, runSafeAsync } from '../src/lib/safe.js';
@@ -1089,6 +1090,34 @@ const cases = [
     } finally {
       globalThis.fetch = realFetch;
     }
+  }),
+
+  test('LE-14: pickGeofenceRegions só escolhe plano com lugar, limita e ordena por data', () => {
+    const today = todayISO();
+    const at = (n) => addDays(today, n);
+    const place = { place: 'Cinema', placeLat: -23.5, placeLon: -46.6 };
+    const events = [
+      { id: 'sem', date: at(1), title: 'sem lugar', repeat: 'once' },
+      { id: 'ruim', date: at(1), title: 'coord ruim', repeat: 'once', place: 'X', placeLat: 999, placeLon: 'a' },
+      { id: 'longe', date: at(40), title: 'longe', repeat: 'once', ...place },
+      { id: 'c', date: at(3), title: 'C', repeat: 'once', ...place },
+      { id: 'a', date: at(1), title: 'A', repeat: 'once', ...place },
+      { id: 'b', date: today, title: '', repeat: 'once', ...place },
+    ];
+    const picks = pickGeofenceRegions(events, today);
+    assert.deepEqual(
+      picks.map((p) => p.identifier),
+      [`b|${today}`, `a|${at(1)}`, `c|${at(3)}`]
+    );
+    assert.equal(picks[0].region.radius, GEO_RADIUS_M);
+    assert.equal(picks[0].region.notifyOnExit, false);
+    assert.equal(picks[0].meta.title, 'Plano de vocês');
+    assert.equal(pickGeofenceRegions(events, today, { max: 2 }).length, 2);
+    assert.deepEqual(pickGeofenceRegions(events, 'lixo'), []);
+    const many = Array.from({ length: 30 }, (_, i) => ({ id: `e${i}`, date: at(1 + (i % 10)), repeat: 'once', ...place }));
+    assert.equal(pickGeofenceRegions(many, today).length, GEO_MAX_REGIONS);
+    const daily = pickGeofenceRegions([{ id: 'd', date: today, repeat: 'daily', title: 'D', ...place }], today, { max: 100 });
+    assert.ok(daily.length >= 14 && daily.length <= 15, 'série diária cabe só no horizonte');
   }),
 ];
 

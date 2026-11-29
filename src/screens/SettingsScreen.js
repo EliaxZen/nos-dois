@@ -8,6 +8,7 @@ import { codeFingerprint, formatCoupleCode, isStrongCode } from '../lib/ids';
 import { explainCoupleCode, inviteMessage } from '../lib/pairCode';
 import { syncLine } from '../lib/presence';
 import { openInfo } from '../lib/navigate';
+import { enableGeoReminders } from '../lib/geofence';
 import { lookupCep, requestPreciseLocation } from '../lib/location';
 import { requestNotificationPermission } from '../lib/notifications';
 import { notificationStatusLine } from '../lib/notifyStatus';
@@ -525,6 +526,36 @@ export default function SettingsScreen() {
             label: hour,
           }))}
         />
+      </SettingBlock>
+
+      <SettingBlock
+        icon="location-outline"
+        title="Aviso ao chegar no lugar"
+        text="Desligado por padrão. Se ligar, este celular avisa “Chegou perto de…” quando você chegar a uns 300 m do lugar de um plano, só no dia dele. Precisa de localização “o tempo todo”. A sua posição fica só neste celular e nunca vai pra agenda; só o lugar do plano sincroniza. Vale para os próximos planos com lugar marcado."
+      >
+        <View style={styles.switchBlock}>
+          <NativeSwitchRow
+            label="Avisar ao chegar perto do lugar"
+            value={!!prefs.geoReminders}
+            onValueChange={async (v) => {
+              if (!v) {
+                patchPrefs({ geoReminders: false });
+                return;
+              }
+              const res = await enableGeoReminders();
+              if (res.ok) {
+                patchPrefs({ geoReminders: true });
+                return;
+              }
+              await softAlert(
+                'Não liguei o aviso por lugar',
+                res.reason === 'unsupported'
+                  ? 'Esta versão do app não tem esse recurso. Instale a versão nova.'
+                  : 'Pra avisar com o app fechado, libere a localização “o tempo todo” nas configurações do celular e tente de novo.'
+              );
+            }}
+          />
+        </View>
       </SettingBlock>
 
       <GroupLabel>Ajuda e conta</GroupLabel>

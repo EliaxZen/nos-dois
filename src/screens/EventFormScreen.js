@@ -4,6 +4,7 @@ import { Calendar } from 'react-native-calendars';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useApp } from '../context/AppContext';
 import { addDays, isValidISODate, nextWeekday, todayISO } from '../lib/dates';
+import { geocodePlace } from '../lib/location';
 import { REPEAT_OPTIONS, normalizeRepeat } from '../lib/options';
 import { colors, personName, radius, space, type } from '../theme';
 import '../ui/calendarLocale';
@@ -47,6 +48,9 @@ function buildForm(prefs, existing) {
     privateDraft: false,
     comment: '',
     photoLink: '',
+    place: '',
+    placeLat: null,
+    placeLon: null,
   };
   if (!existing) return base;
   return {
@@ -141,6 +145,23 @@ export default function EventFormScreen() {
   });
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
+  const [placeBusy, setPlaceBusy] = useState(false);
+  const [placeMsg, setPlaceMsg] = useState('');
+
+  // LE-14: só o lugar do plano ganha coordenadas (sincronizam); a posição do celular nunca.
+  const findPlace = async () => {
+    if (placeBusy) return;
+    setPlaceBusy(true);
+    setPlaceMsg('');
+    const found = await geocodePlace(form.place).catch(() => null);
+    setPlaceBusy(false);
+    if (!found) {
+      setPlaceMsg('Não achei esse lugar. Tenta com rua e cidade.');
+      return;
+    }
+    setForm((prev) => ({ ...prev, placeLat: found.lat, placeLon: found.lon }));
+    setPlaceMsg(`Marcado: ${found.label}`);
+  };
 
   // Boot/deep link: o plano chega depois do 1º render — preenche o form uma vez, sem pisar em edição.
   useEffect(() => {
@@ -198,6 +219,11 @@ export default function EventFormScreen() {
           .trim()
           .slice(0, 300),
         privateDraft: !!form.privateDraft,
+        place: String(form.place || '')
+          .trim()
+          .slice(0, 80),
+        placeLat: String(form.place || '').trim() ? form.placeLat : null,
+        placeLon: String(form.place || '').trim() ? form.placeLon : null,
         time: String(form.time || '').trim(),
         createdBy: existing?.createdBy || who,
         createdAt: existing?.createdAt,
@@ -461,6 +487,35 @@ export default function EventFormScreen() {
             label: hour,
           }))}
         />
+
+        <Text style={styles.fieldHint}>Lugar (opcional)</Text>
+        <ThemedTextInput
+          value={form.place}
+          onChangeText={(value) => {
+            setForm((prev) => ({ ...prev, place: value.slice(0, 80), placeLat: null, placeLon: null }));
+            setPlaceMsg('');
+          }}
+          placeholder="Restaurante, rua e cidade…"
+          placeholderTextColor={colors.muted}
+          variant="field"
+          maxLength={80}
+          accessibilityLabel="Lugar do plano"
+        />
+        {String(form.place || '').trim().length >= 3 ? (
+          <Button
+            label={form.placeLat != null ? 'Lugar marcado — buscar de novo' : 'Marcar no mapa'}
+            icon="location-outline"
+            variant="outline"
+            loading={placeBusy}
+            onPress={findPlace}
+          />
+        ) : null}
+        <Text style={styles.help}>
+          {placeMsg ||
+            (form.placeLat != null
+              ? 'Lugar marcado. Com o aviso por lugar ligado nos Ajustes, o celular avisa ao chegar perto.'
+              : 'Só o lugar do plano vai pro outro celular — a sua posição nunca.')}
+        </Text>
 
         <Text style={styles.fieldHint}>Nota</Text>
         <ThemedTextInput
