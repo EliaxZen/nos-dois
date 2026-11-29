@@ -6,6 +6,7 @@ import Animated, {
   Easing,
   FadeInDown,
   LinearTransition,
+  useAnimatedScrollHandler,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -445,4 +446,20 @@ export function MorphView({ children, style }) {
       {children}
     </Animated.View>
   );
+}
+
+/** AN-10: hero da Home sobe mais devagar que o scroll (parallax leve). Reduced motion = parado. */
+export function useParallax(factor = 0.25, max = 40) {
+  const reduce = useReducedMotion();
+  const y = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((e) => {
+    y.set(e.contentOffset.y);
+  });
+  const style = useAnimatedStyle(() => {
+    if (reduce) return { opacity: 1, transform: [{ translateY: 0 }] };
+    const v = Math.max(0, y.get());
+    // some antes de encostar na seção de baixo (sem sobrepor o título)
+    return { opacity: Math.max(0, 1 - v / 180), transform: [{ translateY: Math.min(v * factor, max) }] };
+  });
+  return { onScroll, style };
 }

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, RefreshControl, StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { hapticTap } from '../lib/haptics';
 import { useApp } from '../context/AppContext';
 import { formatLong, getWeekendISOs, todayISO, visibleItems } from '../lib/dates';
@@ -20,7 +21,7 @@ import { seasonAccent } from '../lib/seasonTheme';
 import { colors, greetingAside } from '../theme';
 import { WeatherLoader } from '../ui/CuteLoaders';
 import { Screen, useLayout } from '../ui/layout';
-import { FadeIn, ListEnter } from '../ui/motion';
+import { FadeIn, ListEnter, useParallax } from '../ui/motion';
 import { EmptyState, EventCard, Fab, SectionTitle } from '../ui/primitives';
 import GlanceGroup from '../ui/home/GlanceGroup';
 import HomeHero from '../ui/home/HomeHero';
@@ -174,6 +175,7 @@ export default function HomeScreen() {
     until === 0 ? 'É hoje' : until === 1 ? 'Falta 1 dia' : until > 0 ? `Faltam ${until} dias` : 'Data nossa';
   // items já expande repetições (semanal, fins de semana) — events cru marcava dia ocupado como livre.
   const freeDays = useMemo(() => freeTogetherDays(items, todayISO(), 7).slice(0, 3), [items]);
+  const parallax = useParallax();
   const memories = useMemo(() => onThisDay(events, bag && bag.milestones, todayISO()), [events, bag]);
   const weekGlance = items.filter((item) => item && item.date >= todayISO()).slice(0, 3);
   const ideaTitle = extras.dateIdea && extras.dateIdea.title;
@@ -208,7 +210,9 @@ export default function HomeScreen() {
 
   return (
     <Screen>
-      <ScrollView
+      <Animated.ScrollView
+        onScroll={parallax.onScroll}
+        scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{ paddingBottom: agendaEmpty ? bottomSafe + 32 : fabClear }}
@@ -225,15 +229,17 @@ export default function HomeScreen() {
         }
       >
         {/* 1) Hero — brand + greeting only */}
-        <HomeHero
-          who={who}
-          compact={compact}
-          season={season}
-          quotePending={pending.quote}
-          softLine={softLine}
-          coupleCode={coupleCode}
-          presenceLabel={presenceLabel}
-        />
+        <Animated.View style={parallax.style}>
+          <HomeHero
+            who={who}
+            compact={compact}
+            season={season}
+            quotePending={pending.quote}
+            softLine={softLine}
+            coupleCode={coupleCode}
+            presenceLabel={presenceLabel}
+          />
+        </Animated.View>
 
         {/* 2) Week — day picker */}
         <SectionTitle title="Próximos dias" />
@@ -322,7 +328,7 @@ export default function HomeScreen() {
         {!agendaEmpty && laterShown.length ? (
           <LaterSection later={later} laterShown={laterShown} laterHidden={laterHidden} markEventSeen={markEventSeen} />
         ) : null}
-      </ScrollView>
+      </Animated.ScrollView>
 
       {/* Sem FAB quando o empty já traz o CTA — evita 3 “Combinar” na mesma tela */}
       {!agendaEmpty ? (
