@@ -3,6 +3,8 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { hapticSelect, hapticTap } from '../lib/haptics';
 import { repeatLabel } from '../lib/options';
+import { syncLine } from '../lib/presence';
+import { subscribeCloudStatus } from '../lib/sync';
 import { colors, font, motion, people, personColor, radius, shadow, solidOf, space, type } from '../theme';
 import { HeartLoader, PressableScale, PulseDot, SettleIn } from './motion';
 import { webPressStyle } from './webChrome';
@@ -290,17 +292,33 @@ export function Button({ label, onPress, variant = 'primary', loading, icon, dis
   );
 }
 
-export function StatusPill({ synced, code, presenceLabel }) {
-  const live = presenceLabel || null;
+/** SY-02: estado real do sync (conectando/enviando/sincronizado há Xs/offline/erro/código mudou). */
+export function StatusPill({ code, presenceLabel }) {
+  const [cloud, setCloud] = React.useState({ status: 'sending', at: 0 });
+  const [, tick] = React.useState(0);
+  React.useEffect(() => subscribeCloudStatus((status, at) => setCloud({ status, at })), []);
+  React.useEffect(() => {
+    const timer = setInterval(() => tick((n) => n + 1), 15000);
+    return () => clearInterval(timer);
+  }, []);
+  const { status, at } = cloud;
+  const ok = status === 'online' || status === 'sending';
+  const bad = status === 'error' || status === 'moved';
+  const live = ok ? presenceLabel || null : null;
   const partnerHere = !!(live && /agora/.test(live));
-  const label = synced
-    ? `Juntos, sincronizado, código ${code}${live ? `, ${live}` : ''}`
-    : `Sem internet, código ${code}`;
-  const bg = !synced ? colors.warnSoft : partnerHere ? colors.okSoft : colors.card;
-  const fg = !synced ? colors.warnInk : partnerHere ? colors.teal : colors.muted;
-  const dot = !synced ? colors.gold : colors.teal;
+  const line = syncLine(status, at);
+  const label = `${line}, código ${code}${live ? `, ${live}` : ''}`;
+  const bg = bad ? colors.alertSoft : !ok ? colors.warnSoft : partnerHere ? colors.okSoft : colors.card;
+  const fg = bad ? colors.danger : !ok ? colors.warnInk : partnerHere ? colors.teal : colors.muted;
+  const dot = bad ? colors.danger : status === 'sending' || !ok ? colors.gold : colors.teal;
   return (
-    <View accessible accessibilityRole="text" accessibilityLabel={label} style={[styles.pill, { backgroundColor: bg }]}>
+    <View
+      accessible
+      accessibilityRole="text"
+      accessibilityLabel={label}
+      accessibilityLiveRegion="polite"
+      style={[styles.pill, { backgroundColor: bg }]}
+    >
       <PulseDot color={dot} />
       <Text
         style={[styles.pillText, { color: fg }]}
@@ -308,7 +326,7 @@ export function StatusPill({ synced, code, presenceLabel }) {
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
       >
-        {synced ? (live ? live : `juntos · ${code}`) : `sem internet · ${code}`}
+        {partnerHere && status === 'online' ? live : line}
       </Text>
     </View>
   );

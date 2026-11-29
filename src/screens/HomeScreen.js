@@ -32,8 +32,7 @@ import DayPicker from '../ui/DayPicker';
 const LATER_CAP = 3;
 
 export default function HomeScreen() {
-  const { who, events, coupleCode, synced, presenceLabel, city, prefs, resyncNow, bag, updateBag, markEventSeen } =
-    useApp();
+  const { who, events, coupleCode, presenceLabel, city, prefs, resyncNow, bag, updateBag, markEventSeen } = useApp();
   const { compact, tiny, fabClear, bottomSafe, webPhone, isWeb } = useLayout();
   const extrasGen = useRef(0);
   const [refreshing, setRefreshing] = useState(false);
@@ -230,7 +229,6 @@ export default function HomeScreen() {
           season={season}
           quotePending={pending.quote}
           softLine={softLine}
-          synced={synced}
           coupleCode={coupleCode}
           presenceLabel={presenceLabel}
         />

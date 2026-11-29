@@ -34,7 +34,7 @@ function HeroIconButton({ icon, bg, label, hint, onPress }) {
   );
 }
 
-export default function HomeHero({ who, compact, season, quotePending, softLine, synced, coupleCode, presenceLabel }) {
+export default function HomeHero({ who, compact, season, quotePending, softLine, coupleCode, presenceLabel }) {
   return (
     <FadeIn>
       <LinearGradient
@@ -70,7 +70,6 @@ export default function HomeHero({ who, compact, season, quotePending, softLine,
         </View>
         <View style={[styles.heroRow, compact && styles.heroRowStack]}>
           <StatusPill
-            synced={synced}
             code={isStrongCode(coupleCode) ? `…${codeFingerprint(coupleCode)}` : coupleCode}
             presenceLabel={presenceLabel}
           />

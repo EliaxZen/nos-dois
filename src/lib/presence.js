@@ -43,3 +43,16 @@ export function shouldAnnouncePing(ping, who, seenIds, now = Date.now()) {
   if (seenIds && seenIds.has(ping.id)) return false;
   return now - (Number(ping.at) || 0) < PING_MAX_AGE_MS;
 }
+
+/** SY-02: frase curta do estado do sync (pill da Home / Ajustes). */
+export function syncLine(status, lastSyncAt, now = Date.now()) {
+  if (status === 'sending') return lastSyncAt ? 'enviando…' : 'conectando…';
+  if (status === 'offline') return 'sem internet · salvo aqui';
+  if (status === 'error') return 'não abriu a nuvem · salvo aqui';
+  if (status === 'moved') return 'código mudou · ver Ajustes';
+  if (!lastSyncAt) return 'sincronizado';
+  const s = Math.max(0, Math.floor((now - lastSyncAt) / 1000));
+  if (s < 10) return 'sincronizado agora';
+  if (s < 60) return `sincronizado há ${s}s`;
+  return `sincronizado há ${Math.floor(s / 60)} min`;
+}

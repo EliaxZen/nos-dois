@@ -5,6 +5,7 @@ import { useApp } from '../context/AppContext';
 import { CITIES } from '../lib/extras';
 import { codeFingerprint, formatCoupleCode, isStrongCode } from '../lib/ids';
 import { explainCoupleCode, inviteMessage } from '../lib/pairCode';
+import { syncLine } from '../lib/presence';
 import { openInfo } from '../lib/navigate';
 import { lookupCep, requestPreciseLocation } from '../lib/location';
 import { requestNotificationPermission } from '../lib/notifications';
@@ -186,11 +187,7 @@ export default function SettingsScreen() {
           {formatCoupleCode(coupleCode)}
         </Text>
         <Text style={styles.codeHint}>
-          {syncStatus === 'moved'
-            ? 'Código aposentado'
-            : syncStatus === 'online'
-              ? 'Sincronizado agora'
-              : 'Sem internet agora'}
+          {syncStatus === 'moved' ? 'Código aposentado' : syncLine(syncStatus)}
           {' · '}final {codeFingerprint(coupleCode)}
         </Text>
         {presenceLabel ? <Text style={styles.presenceHint}>{presenceLabel}</Text> : null}

@@ -8,7 +8,9 @@ const NAMESPACE = 'nosdois-eliaserica-agenda';
 const BASE = `https://mantledb.sh/v2/${NAMESPACE}`;
 const localListeners = new Map();
 const statusListeners = new Set();
-let lastStatus = 'online';
+// começa 'sending' (conectando) até o 1º pull responder
+let lastStatus = 'sending';
+let lastSyncAt = 0;
 
 function storageKey(code) {
   return `nosdois:state:${coupleDocId(code)}`;
@@ -76,9 +78,12 @@ function emitLocal(code, state) {
   listeners.forEach((cb) => runSafe(() => cb(events, state)));
 }
 
+/** SY-02: 'online' | 'sending' | 'offline' | 'error' (não decifrou) | 'moved' (código aposentado). */
 function emitStatus(status) {
+  if (status === 'online') lastSyncAt = Date.now();
+  if (status === lastStatus && status !== 'online') return;
   lastStatus = status;
-  statusListeners.forEach((cb) => runSafe(() => cb(status)));
+  statusListeners.forEach((cb) => runSafe(() => cb(status, lastSyncAt)));
 }
 
 export function cloudStatus() {
@@ -87,7 +92,7 @@ export function cloudStatus() {
 
 export function subscribeCloudStatus(onChange) {
   statusListeners.add(onChange);
-  runSafe(() => onChange(lastStatus));
+  runSafe(() => onChange(lastStatus, lastSyncAt));
   return () => statusListeners.delete(onChange);
 }
 
@@ -280,6 +285,7 @@ async function request(code, options = {}) {
 
 async function post(code, state) {
   if (movedCodes.has(coupleDocId(code))) return false;
+  emitStatus('sending');
   try {
     await request(code, { method: 'POST', body: state });
     emitStatus('online');

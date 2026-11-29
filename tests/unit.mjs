@@ -33,7 +33,7 @@ import {
 import { citySlug, lookupCep } from '../src/lib/location.js';
 import { emptyIdeaForDate } from '../src/lib/emptyIdeas.js';
 import { buildNotificationJobs, syncNotifications } from '../src/lib/notifications.js';
-import { formatSeenAgo, isOnline, presenceLine, shouldAnnouncePing } from '../src/lib/presence.js';
+import { formatSeenAgo, isOnline, presenceLine, shouldAnnouncePing, syncLine } from '../src/lib/presence.js';
 import { explainCoupleCode, explainPairNetworkError } from '../src/lib/pairCode.js';
 import { questionForDate } from '../src/lib/dailyQuestions.js';
 import { seasonAccent } from '../src/lib/seasonTheme.js';
@@ -872,6 +872,18 @@ const cases = [
     const st = mergeStates({ events: [a] }, { events: [b] });
     assert.equal(st.events[0].title, 'Jantar japonês');
     assert.equal(st.events[0].time, '20:30');
+  }),
+
+  test('SY-02: frase do sync por estado', () => {
+    const now = 1_000_000;
+    assert.equal(syncLine('sending', 0, now), 'conectando…');
+    assert.equal(syncLine('sending', now - 1, now), 'enviando…');
+    assert.equal(syncLine('online', now - 3000, now), 'sincronizado agora');
+    assert.equal(syncLine('online', now - 42_000, now), 'sincronizado há 42s');
+    assert.equal(syncLine('online', now - 130_000, now), 'sincronizado há 2 min');
+    assert.match(syncLine('offline', now, now), /sem internet/);
+    assert.match(syncLine('error', now, now), /nuvem/);
+    assert.match(syncLine('moved', now, now), /código mudou/);
   }),
 
   test('PR-01: código forte — 130 bits, docId não entrega a chave, convite ida e volta', () => {
