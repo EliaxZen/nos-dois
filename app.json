@@ -62,7 +62,8 @@
       "expo-updates",
       "expo-system-ui",
       "./plugins/withForceLightTheme.js",
-      "expo-font"
+      "expo-font",
+      "expo-quick-actions"
     ],
     "extra": {
       "router": {
