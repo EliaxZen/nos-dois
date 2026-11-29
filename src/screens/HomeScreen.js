@@ -33,7 +33,7 @@ import {
   StatusPill,
 } from '../ui/primitives';
 import TodayExtras from '../ui/TodayExtras';
-import WeekStrip from '../ui/WeekStrip';
+import DayPicker from '../ui/WeekStrip';
 
 const tapVerb = Platform.OS === 'web' ? 'Clique' : 'Toque';
 const LATER_CAP = 3;
@@ -329,7 +329,7 @@ export default function HomeScreen() {
         {/* 2) Week — day picker */}
         <SectionTitle title="Próximos dias" />
         {pending.forecast ? <WeatherLoader /> : null}
-        <WeekStrip
+        <DayPicker
           selected={selected}
           onSelect={setSelected}
           marks={marks}
