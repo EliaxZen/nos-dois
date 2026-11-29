@@ -11,6 +11,7 @@ export function emptyBag() {
     lists: [],
     wishlist: [],
     capsules: [],
+    photos: [],
     ideaVotes: {},
     dateNight: { perWeek: 1, updatedAt: 0 },
     dailyQ: null,
@@ -140,7 +141,7 @@ export function mergeBag(leftRaw, rightRaw) {
   // apagado vira lápide: sem ela a cópia velha do outro celular ressuscitava o item no próximo merge
   const tombstones = new Set([...asArray(left.deletedIds), ...asArray(right.deletedIds)]);
   const lists = {};
-  ['milestones', 'lists', 'wishlist', 'capsules'].forEach((key) => {
+  ['milestones', 'lists', 'wishlist', 'capsules', 'photos'].forEach((key) => {
     lists[key] = key === 'lists' ? mergeLists(left[key], right[key]) : mergeById(left[key], right[key]);
     lists[key].forEach((m) => {
       if (m.deleted) tombstones.add(m.id);
@@ -156,6 +157,7 @@ export function mergeBag(leftRaw, rightRaw) {
     lists: alive('lists'),
     wishlist: alive('wishlist'),
     capsules: alive('capsules'),
+    photos: alive('photos').slice(-150),
     deletedIds: [...tombstones].slice(-200),
     ideaVotes: mergeVotes(left.ideaVotes, right.ideaVotes),
     dateNight: (rightNight.updatedAt || 0) >= (leftNight.updatedAt || 0) ? rightNight : leftNight,
@@ -213,6 +215,21 @@ function mergeAnswer(a, b) {
   if (!a) return b || null;
   if (!b) return a;
   return (b.at || 0) >= (a.at || 0) ? b : a;
+}
+
+const PHOTO_CHUNK = 40000;
+
+/** Fatia os bytes: 40KB crus viram ~53KB em base64, dentro do limite de 64KB por doc do mantledb. */
+export function splitChunks(bytes, size = PHOTO_CHUNK) {
+  const out = [];
+  for (let i = 0; i < bytes.length; i += size) out.push(bytes.slice(i, i + size));
+  return out.length ? out : [bytes];
+}
+
+/** Só a referência vai no bag (os bytes ficam em docs próprios). n = nº de pedaços. */
+export function newPhotoRef({ id, eventId, by, n = 1 }) {
+  const now = Date.now();
+  return { id, eventId, by, at: now, n, updatedAt: now };
 }
 
 export function newMilestone({ title, date, kind = 'love' }) {

@@ -57,6 +57,11 @@ export function coupleDocId(code) {
   return norm.replace('-', '');
 }
 
+/** Id opaco de um pedaço (chunk) de foto no KV: hash de docId + foto + índice, não revela nada. */
+export function photoDocId(code, photoId, index = 0) {
+  return `p${bytesToHex(sha256(enc.encode(`nosdois/photo/v1/${coupleDocId(code)}/${photoId}/${index}`))).slice(0, 40)}`;
+}
+
 /** Material da chave E2E: o segredo (forte) ou o docId (legado, compatível com a 1.0). */
 export function coupleKeyId(code) {
   return isStrongCode(code) ? normalizeCoupleCode(code) : coupleDocId(code);

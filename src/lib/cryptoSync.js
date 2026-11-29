@@ -44,18 +44,28 @@ export function deriveKey(docId) {
   return keyCache.get(docId);
 }
 
-export function encryptState(key, state) {
+/** Cifra bytes crus (fotos): um único base64, sem inflar duas vezes como JSON-dentro-de-base64. */
+export function encryptBytes(key, bytes) {
   const nonce = randomNonce();
-  const ct = xchacha20poly1305(key, nonce).encrypt(enc.encode(JSON.stringify(state)));
+  const ct = xchacha20poly1305(key, nonce).encrypt(bytes);
   const out = new Uint8Array(nonce.length + ct.length);
   out.set(nonce);
   out.set(ct, nonce.length);
   return { v: 2, enc: toB64(out) };
 }
 
+export function decryptBytes(key, envelope) {
+  const raw = fromB64(envelope.enc);
+  return xchacha20poly1305(key, raw.slice(0, 24)).decrypt(raw.slice(24));
+}
+
+export function encryptState(key, state) {
+  return encryptBytes(key, enc.encode(JSON.stringify(state)));
+}
+
 /** Lança se a chave estiver errada ou o dado adulterado (Poly1305 autentica). */
 export function decryptState(key, envelope) {
-  const raw = fromB64(envelope.enc);
-  const plain = xchacha20poly1305(key, raw.slice(0, 24)).decrypt(raw.slice(24));
-  return JSON.parse(dec.decode(plain));
+  return JSON.parse(dec.decode(decryptBytes(key, envelope)));
 }
+
+export { fromB64 as b64ToBytes };

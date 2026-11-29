@@ -62,7 +62,16 @@
       "expo-updates",
       "expo-system-ui",
       "./plugins/withForceLightTheme.js",
-      "expo-font"
+      "expo-font",
+      "expo-image",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Para anexar uma foto às memórias de vocês dois.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ]
     ],
     "extra": {
       "router": {

@@ -48,7 +48,9 @@ import {
   mergeBag,
   mergeDailyLog,
   newMilestone,
+  newPhotoRef,
   nextMilestone,
+  splitChunks,
 } from '../src/lib/coupleBag.js';
 import { freeTogetherDays } from '../src/lib/freeSlots.js';
 import { eventsToIcs } from '../src/lib/ics.js';
@@ -738,6 +740,35 @@ const cases = [
     assert.equal(stale.milestones.length, 0);
   }),
 
+  test('bag: fotos adicionadas nos dois celulares se juntam e a remoção vira lápide', () => {
+    const a = newPhotoRef({ id: 'pa', eventId: 'e1', by: 'elias', n: 2 });
+    const b = newPhotoRef({ id: 'pb', eventId: 'e1', by: 'erica' });
+    const merged = mergeBag({ photos: [a] }, { photos: [b] });
+    assert.deepEqual(merged.photos.map((p) => p.id).sort(), ['pa', 'pb']);
+    assert.deepEqual(
+      mergeBag({ photos: [b] }, { photos: [a] })
+        .photos.map((p) => p.id)
+        .sort(),
+      ['pa', 'pb']
+    );
+    // bag antigo (sem photos) de um celular sem a feature não derruba as fotos do outro
+    assert.equal(mergeBag({ milestones: [] }, merged).photos.length, 2);
+    const gone = mergeBag(merged, { photos: [{ ...a, deleted: true, updatedAt: a.updatedAt + 5 }] });
+    assert.deepEqual(
+      gone.photos.map((p) => p.id),
+      ['pb']
+    );
+    assert.equal(mergeBag(gone, { photos: [a] }).photos.length, 1);
+  }),
+
+  test('fotos: splitChunks fatia em pedaços ≤ limite sem perder bytes', () => {
+    const bytes = new Uint8Array(100000).map((_, i) => i % 251);
+    const parts = splitChunks(bytes);
+    assert.equal(parts.length, 3);
+    assert.ok(parts.every((p) => p.length <= 40000));
+    assert.deepEqual(Uint8Array.from(parts.flatMap((p) => [...p])), bytes);
+  }),
+
   test('bag: itens de lista adicionados nos dois celulares se juntam por id', () => {
     const base = { id: 'L', title: 'Mercado', items: [{ id: 'i0', text: 'pão', updatedAt: 1 }], updatedAt: 1 };
     const phoneA = { ...base, updatedAt: 5, items: [...base.items, { id: 'iA', text: 'café', updatedAt: 5 }] };
@@ -876,7 +907,10 @@ const cases = [
         { id: 'e', title: 'Rascunho', date: '2025-11-29', privateDraft: true },
         { id: 'f', title: 'Outro dia', date: '2025-11-28' },
       ],
-      [{ id: 'm', title: 'Namoro', date: '2022-11-29' }, { id: 'x', title: 'quebrada', date: '2022-13-29' }],
+      [
+        { id: 'm', title: 'Namoro', date: '2022-11-29' },
+        { id: 'x', title: 'quebrada', date: '2022-13-29' },
+      ],
       '2026-11-29'
     );
     assert.deepEqual(
@@ -948,7 +982,10 @@ const cases = [
     const m2 = mergeBag({ datePolls: [phoneR] }, { datePolls: [phoneE] }).datePolls;
     assert.deepEqual(m1, m2, 'comutativo');
     assert.ok(m1[0].votes.elias && m1[0].votes.erica, 'nenhum voto perdido');
-    assert.deepEqual(pollMatches(m1[0]).map((o) => o.id), [o1.id]);
+    assert.deepEqual(
+      pollMatches(m1[0]).map((o) => o.id),
+      [o1.id]
+    );
     const closed = { ...m1[0], closed: { optionId: o1.id, by: 'erica', at: 20 } };
     const stale = { ...m1[0], votes: { ...m1[0].votes, elias: { picks: {}, at: 30 } } };
     const m3 = mergeDatePolls([closed], [stale])[0];
@@ -971,7 +1008,9 @@ const cases = [
     assert.match(leave.body, /Hora de sair · ~45 min/);
     assert.equal(leave.eventId, 'l');
     assert.ok(!buildNotificationJobs([{ id: 'x', title: 'a', date, leaveMin: 30 }], 0).some((j) => j.kind === 'leave'));
-    const notification = { request: { identifier: 'n1', content: { title: 'Nós Dois · Show', body: 'É hoje', data: { eventId: 'l' } } } };
+    const notification = {
+      request: { identifier: 'n1', content: { title: 'Nós Dois · Show', body: 'É hoje', data: { eventId: 'l' } } },
+    };
     notifScheduled.length = 0;
     assert.equal(await handlePlanAction({ actionIdentifier: 'done', notification }), 'done');
     assert.equal(notifScheduled.length, 0);
@@ -1076,8 +1115,14 @@ const cases = [
       assert.ok(!docs.get('ROTAAA').includes('enc'), 'doc velho sem dado');
       const fresh = JSON.parse(docs.get(coupleDocId(code)));
       const state = decryptState(await deriveKey(coupleKeyId(code)), fresh);
-      assert.deepEqual(state.events.map((e) => e.id), ['r1']);
-      await assert.rejects(deriveKey(coupleDocId(code)).then((k) => decryptState(k, fresh)), 'docId não abre');
+      assert.deepEqual(
+        state.events.map((e) => e.id),
+        ['r1']
+      );
+      await assert.rejects(
+        deriveKey(coupleDocId(code)).then((k) => decryptState(k, fresh)),
+        'docId não abre'
+      );
       // outro celular (ainda no código velho) cria plano offline e sincroniza: não pode regravar o doc velho
       await saveEvent(old, { id: 'r2', title: 'offline', date: '2026-05-02', updatedAt: 2 });
       await new Promise((r) => setTimeout(r, 5));
