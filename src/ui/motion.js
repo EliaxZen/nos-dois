@@ -5,6 +5,7 @@ import Animated, {
   cancelAnimation,
   Easing,
   FadeInDown,
+  LinearTransition,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -432,5 +433,16 @@ export function Celebrate({ when, replayKey, pieces = 16 }) {
         <ConfettiPiece key={i} i={i} total={pieces} />
       ))}
     </View>
+  );
+}
+
+/** AN-07: o bloco cresce/encolhe suave quando o conteúdo troca (semana ⇄ mês). Reduced motion = troca seca. */
+export function MorphView({ children, style }) {
+  const reduce = useReducedMotion();
+  if (reduce) return <View style={style}>{children}</View>;
+  return (
+    <Animated.View layout={LinearTransition.duration(motion.enterMs).easing(EASE_OUT)} style={style}>
+      {children}
+    </Animated.View>
   );
 }

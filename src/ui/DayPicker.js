@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { hapticSelect } from '../lib/haptics';
 import { colors, displayFontBold, font, radius, space } from '../theme';
 import './calendarLocale';
-import { FadeIn, PressableScale } from './motion';
+import { FadeIn, MorphView, PressableScale } from './motion';
 import WeekStrip from './WeekStrip';
 
 /** Faixa de 10 dias com alternância para o mês completo. Mesma API do WeekStrip. */
@@ -48,52 +48,57 @@ export default function DayPicker({ selected, onSelect, marks = [], weather = {}
         </PressableScale>
       </View>
 
-      {month ? (
-        <FadeIn>
-          <View style={styles.calendarWrap}>
-            <Calendar
-              current={selected}
-              onDayPress={(day) => {
-                if (!day || !day.dateString) return;
-                hapticSelect();
-                onSelect(day.dateString);
-                setMonth(false);
-              }}
-              markedDates={markedDates}
-              theme={{
-                backgroundColor: colors.card,
-                calendarBackground: colors.card,
-                selectedDayBackgroundColor: colors.ink,
-                selectedDayTextColor: colors.white,
-                todayTextColor: colors.roseDark,
-                todayBackgroundColor: colors.blush,
-                arrowColor: colors.ink,
-                monthTextColor: colors.ink,
-                textSectionTitleColor: colors.muted,
-                dayTextColor: colors.ink,
-                textDisabledColor: colors.border,
-                dotColor: colors.roseDark,
-                selectedDotColor: colors.white,
-                textDayFontFamily: font,
-                textMonthFontFamily: displayFontBold,
-                textDayHeaderFontFamily: font,
-                textDayFontWeight: '700',
-                textDayFontSize: 15,
-                textDayHeaderFontSize: 12,
-                textMonthFontSize: 17,
-              }}
-            />
-          </View>
-        </FadeIn>
-      ) : (
-        <WeekStrip selected={selected} onSelect={onSelect} marks={marks} weather={weather} />
-      )}
+      <MorphView style={styles.morph}>
+        {month ? (
+          <FadeIn key="month">
+            <View style={styles.calendarWrap}>
+              <Calendar
+                current={selected}
+                onDayPress={(day) => {
+                  if (!day || !day.dateString) return;
+                  hapticSelect();
+                  onSelect(day.dateString);
+                  setMonth(false);
+                }}
+                markedDates={markedDates}
+                theme={{
+                  backgroundColor: colors.card,
+                  calendarBackground: colors.card,
+                  selectedDayBackgroundColor: colors.ink,
+                  selectedDayTextColor: colors.white,
+                  todayTextColor: colors.roseDark,
+                  todayBackgroundColor: colors.blush,
+                  arrowColor: colors.ink,
+                  monthTextColor: colors.ink,
+                  textSectionTitleColor: colors.muted,
+                  dayTextColor: colors.ink,
+                  textDisabledColor: colors.border,
+                  dotColor: colors.roseDark,
+                  selectedDotColor: colors.white,
+                  textDayFontFamily: font,
+                  textMonthFontFamily: displayFontBold,
+                  textDayHeaderFontFamily: font,
+                  textDayFontWeight: '700',
+                  textDayFontSize: 15,
+                  textDayHeaderFontSize: 12,
+                  textMonthFontSize: 17,
+                }}
+              />
+            </View>
+          </FadeIn>
+        ) : (
+          <FadeIn key="week">
+            <WeekStrip selected={selected} onSelect={onSelect} marks={marks} weather={weather} />
+          </FadeIn>
+        )}
+      </MorphView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   bar: { alignItems: 'flex-end', marginBottom: space.xs },
+  morph: { overflow: 'hidden' },
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
