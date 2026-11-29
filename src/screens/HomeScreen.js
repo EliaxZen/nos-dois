@@ -27,7 +27,7 @@ import IdeaVote from '../ui/home/IdeaVote';
 import LaterSection from '../ui/home/LaterSection';
 import WeekendSection from '../ui/home/WeekendSection';
 import TodayExtras from '../ui/TodayExtras';
-import DayPicker from '../ui/WeekStrip';
+import DayPicker from '../ui/DayPicker';
 
 const LATER_CAP = 3;
 
