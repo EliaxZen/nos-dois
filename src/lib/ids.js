@@ -1,31 +1,21 @@
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
+import { randomBytes } from './random.js';
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 /** 26 chars × 5 bits = 130 bits: segredo do casal (chave E2E), não dá pra chutar. */
 export const STRONG_LEN = 26;
 const enc = new TextEncoder();
-let counter = 0;
 
 export function uid() {
-  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
-}
-
-function randomBytes(n) {
-  const c = globalThis.crypto;
-  if (c && typeof c.getRandomValues === 'function') return c.getRandomValues(new Uint8Array(n));
-  // shortcut: sem CSPRNG nativo no APK atual, mistura várias fontes num sha256; trocar por expo-crypto no próximo APK.
-  counter += 1;
-  const seed = [Date.now(), counter, typeof performance !== 'undefined' ? performance.now() : 0];
-  for (let i = 0; i < 16; i += 1) seed.push(Math.random());
-  return sha256(enc.encode(seed.join('|'))).slice(0, n);
+  return `${Date.now().toString(36)}${bytesToHex(randomBytes(4))}`;
 }
 
 /** Código curto antigo (ABC-DEF). Só para casais que já usam; novos recebem o forte. */
 export function createLegacyCoupleCode() {
   let raw = '';
   for (let i = 0; i < 6; i += 1) {
-    raw += ALPHABET[Math.floor(Math.random() * ALPHABET.length)];
+    raw += ALPHABET[randomBytes(1)[0] & 31];
   }
   return `${raw.slice(0, 3)}-${raw.slice(3)}`;
 }

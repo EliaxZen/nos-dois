@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createRandomBytes } from '../random.js';
 import { decryptState, deriveKey, encryptState } from '../cryptoSync.js';
 
 const state = { events: [{ id: 'a', title: 'jantar ❤' }], deletedIds: [], bag: {} };
@@ -17,4 +18,13 @@ const wrong = await deriveKey('ABC235');
 assert.throws(() => decryptState(wrong, env), 'wrong key fails');
 const bad = { v: 2, enc: env.enc.slice(0, -4) + (env.enc.endsWith('AAAA') ? 'BBBB' : 'AAAA') };
 assert.throws(() => decryptState(key, bad), 'tampered ciphertext fails');
+// random source selection: web crypto > expo-crypto > weak fallback; never throws
+const web = { getRandomValues: (a) => a.fill(1) };
+const expo = { getRandomBytes: (n) => new Uint8Array(n).fill(2) };
+const boom = () => { throw new Error('no native module'); };
+assert.equal(createRandomBytes(() => web, () => expo)(4)[0], 1, 'web crypto first');
+assert.equal(createRandomBytes(() => undefined, () => expo)(4)[0], 2, 'expo-crypto second');
+assert.equal(createRandomBytes(boom, () => expo)(4)[0], 2, 'web crypto throws -> expo');
+assert.equal(createRandomBytes(() => undefined, boom)(24).length, 24, 'weak fallback, no crash');
+assert.equal(createRandomBytes(() => undefined, () => null)(7).length, 7, 'missing module -> fallback');
 console.log('crypto check ok');

@@ -1,12 +1,11 @@
 import { xchacha20poly1305 } from '@noble/ciphers/chacha.js';
 import { scryptAsync } from '@noble/hashes/scrypt.js';
-import { sha256 } from '@noble/hashes/sha2.js';
+import { randomBytes } from './random.js';
 
 // Salt fixo do app + docId: a chave é derivada do código do casal (que os dois já compartilham).
 const APP_SALT = 'nosdois/sync/v2/';
 const SCRYPT = { N: 2 ** 14, r: 8, p: 1, dkLen: 32 };
 const keyCache = new Map();
-let counter = 0;
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -24,15 +23,8 @@ function fromB64(text) {
   return out;
 }
 
-/** Nonce de 24 bytes. Só precisa ser ÚNICO (não secreto): usa CSPRNG se existir, senão mistura Math.random+tempo+contador. */
-function randomNonce() {
-  const c = globalThis.crypto;
-  if (c && typeof c.getRandomValues === 'function') return c.getRandomValues(new Uint8Array(24));
-  // shortcut: sem CSPRNG nativo (expo-crypto é módulo nativo, exigiria novo binário); ok porque nonce XChaCha só precisa ser único.
-  counter += 1;
-  const seed = `${Date.now()}|${counter}|${Math.random()}|${Math.random()}|${Math.random()}`;
-  return sha256(enc.encode(seed)).slice(0, 24);
-}
+/** Nonce de 24 bytes (CSPRNG via random.js; só precisa ser único). */
+const randomNonce = () => randomBytes(24);
 
 /** Deriva (e guarda em memória) a chave de 32 bytes para o docId. */
 export function deriveKey(docId) {
