@@ -8,7 +8,7 @@ import { REPEAT_OPTIONS, normalizeRepeat } from '../lib/options';
 import { colors, personName, radius, space, type } from '../theme';
 import '../ui/calendarLocale';
 import { Screen, useLayout } from '../ui/layout';
-import { FadeIn } from '../ui/motion';
+import { FadeIn, Shimmer } from '../ui/motion';
 import NativePicker from '../ui/NativePicker';
 import NativeSwitchRow from '../ui/NativeSwitchRow';
 import ThemedTextInput from '../ui/ThemedTextInput';
@@ -244,6 +244,12 @@ export default function EventFormScreen() {
         <Text style={styles.lead} accessibilityLiveRegion="polite">
           Abrindo o plano…
         </Text>
+        {/* AN-03: esqueleto do formulário em vez de tela vazia */}
+        <View style={{ gap: space.md, marginTop: space.lg }}>
+          <Shimmer height={48} />
+          <Shimmer height={20} width="40%" radius={radius.sm} />
+          <Shimmer height={96} style={{ backgroundColor: colors.blush }} />
+        </View>
       </Screen>
     );
   }

@@ -6,7 +6,7 @@ import { repeatLabel } from '../lib/options';
 import { syncLine } from '../lib/presence';
 import { subscribeCloudStatus } from '../lib/sync';
 import { colors, font, motion, people, personColor, radius, shadow, solidOf, space, type } from '../theme';
-import { HeartLoader, PressableScale, PulseDot, SettleIn } from './motion';
+import { FloatBreath, HeartLoader, PressableScale, PulseDot, SettleIn } from './motion';
 import { webPressStyle } from './webChrome';
 
 function breakLong(text) {
@@ -336,9 +336,10 @@ export function EmptyState({ icon = 'cafe-outline', title, text, actionLabel, on
   const soft = tone === 'agenda' ? colors.blush : colors.soft;
   return (
     <View style={[styles.empty, { backgroundColor: soft }]}>
-      <View style={styles.emptyIcon}>
+      {/* AN-12: ícone "respira" devagar; reduced motion = parado */}
+      <FloatBreath style={styles.emptyIcon} distance={3} duration={3000}>
         <Ionicons name={icon} size={22} color={colors.roseDark} />
-      </View>
+      </FloatBreath>
       <Text style={styles.emptyTitle}>{title}</Text>
       <Text style={styles.emptyText}>{text}</Text>
       {actionLabel && onAction ? (
