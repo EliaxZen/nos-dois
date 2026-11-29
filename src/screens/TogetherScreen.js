@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Platform, Share, StyleSheet, Text, View } from 'react-native';
 import { useApp } from '../context/AppContext';
 import {
+  dailyStreak,
   daysUntil,
   newCapsule,
   newList,
@@ -18,6 +19,7 @@ import { seasonAccent } from '../lib/seasonTheme';
 import { uid } from '../lib/ids';
 import { colors, otherPerson, personName, radius, space, type } from '../theme';
 import { Screen } from '../ui/layout';
+import MemoriesTimeline from '../ui/MemoriesTimeline';
 import ThemedTextInput from '../ui/ThemedTextInput';
 import { Button, Chip, ChipRow, SettingBlock } from '../ui/primitives';
 import { softAlert, softConfirm } from '../ui/softDialogBus';
@@ -65,10 +67,13 @@ export default function TogetherScreen() {
   const freeDays = freeTogetherDays(visibleItems(events), today, 10).slice(0, 4);
   const season = seasonAccent(bag.seasonTheme);
   const qText = (bag.dailyQ && bag.dailyQ.date === today && bag.dailyQ.question) || questionForDate(today);
-  const myAnswer = bag.dailyQ && bag.dailyQ.date === today && bag.dailyQ.answers && bag.dailyQ.answers[who];
-  const theirAnswer =
-    bag.dailyQ && bag.dailyQ.date === today && bag.dailyQ.answers && bag.dailyQ.answers[other.id];
+  // dailyQ (formato antigo, só hoje) entra por baixo do dailyLog pra não perder resposta de versão velha
+  const legacy = (bag.dailyQ && bag.dailyQ.date === today && bag.dailyQ.answers) || {};
+  const todayLog = { ...legacy, ...((bag.dailyLog || {})[today] || {}) };
+  const myAnswer = todayLog[who];
+  const theirAnswer = todayLog[other.id];
   const bothAnswered = !!(myAnswer && theirAnswer);
+  const streak = dailyStreak({ ...(bag.dailyLog || {}), [today]: todayLog }, today);
   const matches = Object.entries(bag.ideaVotes || {})
     .filter(([, v]) => v && v.elias === 'like' && v.erica === 'like')
     .map(([key]) => key);
@@ -175,6 +180,7 @@ export default function TogetherScreen() {
       return false;
     }
     await updateBag((prev) => {
+      const answer = { text: answerText, at: Date.now() };
       const base =
         prev.dailyQ && prev.dailyQ.date === today
           ? prev.dailyQ
@@ -185,7 +191,11 @@ export default function TogetherScreen() {
           ...base,
           question: qText,
           updatedAt: Date.now(),
-          answers: { ...(base.answers || {}), [who]: { text: answerText, at: Date.now() } },
+          answers: { ...(base.answers || {}), [who]: answer },
+        },
+        dailyLog: {
+          ...(prev.dailyLog || {}),
+          [today]: { ...((prev.dailyLog || {})[today] || {}), [who]: answer },
         },
       };
     });
@@ -218,11 +228,6 @@ export default function TogetherScreen() {
       await softAlert('Não exportou', 'Tenta de novo — ou copia a agenda de outro jeito.');
     }
   };
-
-  const month = today.slice(0, 7);
-  const pastMonth = (events || [])
-    .filter((e) => e && e.date && String(e.date).startsWith(month) && String(e.date) <= today && !e.privateDraft)
-    .sort((a, b) => String(a.date).localeCompare(String(b.date)));
 
   return (
     <Screen scroll>
@@ -310,13 +315,16 @@ export default function TogetherScreen() {
       </Section>
 
       <Section icon="chatbubble-ellipses-outline" title="Pergunta do dia" text={qText}>
+        <Text style={styles.streak} accessibilityLabel={streak ? `Sequência de ${streak} dias` : 'Sem sequência ainda'}>
+          {streak ? `🔥 ${streak} ${streak === 1 ? 'dia seguido' : 'dias seguidos'} respondendo juntos` : 'Respondam no mesmo dia pra começar uma sequência.'}
+        </Text>
         {myAnswer ? (
           <Text style={styles.meta}>Você: {myAnswer.text}</Text>
         ) : (
           <View>
             <ThemedTextInput
               variant="field"
-          style={styles.inputGap}
+              style={styles.inputGap}
               placeholder="Sua resposta…"
               accessibilityLabel="Sua resposta da pergunta do dia"
               value={answerDraft}
@@ -489,16 +497,8 @@ export default function TogetherScreen() {
         })}
       </Section>
 
-      <Section icon="time-outline" title="Histórico do mês" text="O que vocês já viveram neste mês.">
-        {pastMonth.length ? (
-          pastMonth.map((item) => (
-            <Text key={item.id || item.occurrenceKey} style={styles.meta}>
-              {formatLong(item.date)} · {item.title}
-            </Text>
-          ))
-        ) : (
-          <Text style={styles.meta}>Ainda sem planos passados neste mês.</Text>
-        )}
+      <Section icon="time-outline" title="Nossas memórias" text="Tudo que vocês já viveram, do mais recente pro mais antigo.">
+        <MemoriesTimeline events={events} today={today} />
       </Section>
 
       <Section icon="color-palette-outline" title="Tema da estação" text={`Agora: ${season.label}`}>
@@ -552,6 +552,7 @@ const styles = StyleSheet.create({
   inputGap: { marginTop: space.md },
   btnGap: { marginTop: space.md },
   meta: { ...type.meta, marginTop: space.sm },
+  streak: { ...type.label, color: colors.ink, marginTop: space.sm },
   reveal: { ...type.body, marginTop: space.sm, color: colors.roseDark, fontWeight: '600' },
   card: {
     marginTop: space.md,
