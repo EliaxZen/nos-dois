@@ -5,6 +5,7 @@ import { formatLong, isValidISODate, visibleItems } from '../../lib/dates';
 import { freeTogetherDays } from '../../lib/freeSlots';
 import { colors, otherPerson, personName, radius, space, type } from '../../theme';
 import ThemedTextInput from '../ThemedTextInput';
+import { Celebrate } from '../motion';
 import { Button, Chip, ChipRow, SettingBlock } from '../primitives';
 import { softAlert } from '../softDialogBus';
 
@@ -105,6 +106,7 @@ export default function DatePolls({ who, bag, updateBag, events, upsertEvent, to
         const matches = pollMatches(poll);
         return (
           <View key={poll.id} style={styles.poll}>
+            <Celebrate when={matches.length > 0} replayKey={`poll-${poll.id}`} />
             <Text style={styles.pollTitle}>{poll.title}</Text>
             <Text style={styles.meta}>Proposto por {personName(poll.by)}</Text>
             {(poll.options || []).map((o) => {

@@ -8,6 +8,7 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
+  withDelay,
   withRepeat,
   withSequence,
   withTiming,
@@ -350,6 +351,8 @@ export function ScreenExit({ children, active }) {
 }
 
 const styles = StyleSheet.create({
+  confettiLayer: { position: 'absolute', top: 0, left: 0, right: 0, height: 0, alignItems: 'center', zIndex: 10 },
+  confetti: { position: 'absolute', top: 0, borderWidth: 1.5, borderColor: colors.line },
   // neo-brutalista: ao tocar, o bloco desce até a sombra dura (que some)
   sunk: { transform: [{ translateX: 3 }, { translateY: 3 }], boxShadow: 'none' },
   pressCenter: {
@@ -364,3 +367,70 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
   },
 });
+
+const CONFETTI_COLORS = [colors.rose, colors.lilac, colors.gold, colors.teal];
+const playedCelebrations = new Set();
+
+function ConfettiPiece({ i, total }) {
+  const p = useSharedValue(0);
+  const spread = (i / Math.max(1, total - 1) - 0.5) * 2;
+  const star = i % 3 === 0;
+  useEffect(() => {
+    p.set(withDelay(i * 18, withTiming(1, { duration: 1100, easing: Easing.out(Easing.quad) })));
+    return () => cancelAnimation(p);
+  }, [i, p]);
+  const anim = useAnimatedStyle(() => {
+    const t = p.get();
+    return {
+      opacity: t < 0.75 ? 1 : 1 - (t - 0.75) / 0.25,
+      transform: [
+        { translateX: spread * 120 * t },
+        { translateY: -30 * Math.sin(Math.PI * t) + 150 * t * t },
+        { rotate: `${(spread > 0 ? 1 : -1) * 280 * t}deg` },
+      ],
+    };
+  });
+  const size = star ? 12 : 9;
+  return (
+    <Animated.View
+      style={[
+        styles.confetti,
+        {
+          width: size,
+          height: size,
+          backgroundColor: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+          borderRadius: star ? 2 : 0,
+          transform: star ? [{ rotate: '45deg' }] : undefined,
+        },
+        anim,
+      ]}
+    />
+  );
+}
+
+/**
+ * AN-02: confete de formas retas (quadrados/losangos com borda tinta) uma vez por `replayKey`.
+ * Reduced motion = nada (o texto do marco já comunica). Não bloqueia toque.
+ */
+export function Celebrate({ when, replayKey, pieces = 16 }) {
+  const reduce = useReducedMotion();
+  const [play, setPlay] = React.useState(false);
+  useEffect(() => {
+    if (!when || reduce || !replayKey || playedCelebrations.has(replayKey)) return undefined;
+    playedCelebrations.add(replayKey);
+    const start = setTimeout(() => setPlay(true), 0);
+    const stop = setTimeout(() => setPlay(false), 1500);
+    return () => {
+      clearTimeout(start);
+      clearTimeout(stop);
+    };
+  }, [when, reduce, replayKey]);
+  if (!play) return null;
+  return (
+    <View style={styles.confettiLayer} pointerEvents="none" importantForAccessibility="no-hide-descendants">
+      {Array.from({ length: pieces }, (_, i) => (
+        <ConfettiPiece key={i} i={i} total={pieces} />
+      ))}
+    </View>
+  );
+}

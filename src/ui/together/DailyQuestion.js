@@ -5,8 +5,11 @@ import { answeredHistory, QUESTION_DECKS, questionOfDay } from '../../lib/dailyQ
 import { formatLong } from '../../lib/dates';
 import { colors, otherPerson, personColor, personName, radius, space, type } from '../../theme';
 import ThemedTextInput from '../ThemedTextInput';
+import { Celebrate } from '../motion';
 import { Button, Chip, ChipRow, SettingBlock } from '../primitives';
 import { softAlert } from '../softDialogBus';
+
+const STREAK_MARKS = [3, 7, 14, 21, 30, 50, 100, 365];
 
 /** JO-01: pergunta do dia em decks + histórico lado a lado. */
 export default function DailyQuestion({ who, bag, updateBag, today }) {
@@ -91,6 +94,7 @@ export default function DailyQuestion({ who, bag, updateBag, today }) {
           <Button style={styles.btnGap} label="Responder" onPress={answer} />
         </View>
       )}
+      <Celebrate when={both && STREAK_MARKS.includes(streak)} replayKey={`streak-${today}-${streak}`} />
       {both ? (
         <Text style={styles.reveal}>
           {other.name}: {theirs.text}

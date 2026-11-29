@@ -10,6 +10,7 @@ import { seasonAccent } from '../lib/seasonTheme';
 import { uid } from '../lib/ids';
 import { colors, personName, radius, space, type } from '../theme';
 import { Screen } from '../ui/layout';
+import { Celebrate } from '../ui/motion';
 import MemoriesTimeline from '../ui/MemoriesTimeline';
 import ThemedTextInput from '../ui/ThemedTextInput';
 import DailyQuestion from '../ui/together/DailyQuestion';
@@ -185,6 +186,7 @@ export default function TogetherScreen() {
   return (
     <Screen scroll>
       <Text style={styles.lead}>Listas, datas, cápsulas e mais, tudo no mesmo cantinho.</Text>
+      <Celebrate when={!!milestone && until === 0} replayKey={milestone ? `mile-${milestone.id}-${today}` : null} />
 
       <Section
         icon="hourglass-outline"
