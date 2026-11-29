@@ -49,6 +49,9 @@ const eventFormOptions =
         animation: 'slide_from_right',
       };
 
+/** AN-01: telas de "entrar" deslizam da direita (direção clara de ida/volta); o sistema respeita "remover animações". */
+const drillIn = { animation: 'slide_from_right', animationDuration: 260 };
+
 export const unstable_settings = {
   anchor: 'index',
 };
@@ -80,12 +83,12 @@ function RootStack() {
           animationDuration: 320,
         }}
       />
-      <Stack.Screen name="info" options={{ title: 'Sobre', headerShown: true, animation: 'fade' }} />
+      <Stack.Screen name="info" options={{ title: 'Sobre', headerShown: true, ...drillIn }} />
       <Stack.Protected guard={paired}>
         <Stack.Screen name="home" options={{ headerShown: false, animation: 'fade' }} />
         <Stack.Screen name="event-form" options={eventFormOptions} />
-        <Stack.Screen name="settings" options={{ title: 'Ajustes', headerShown: true, animation: 'fade' }} />
-        <Stack.Screen name="together" options={{ title: 'Cantinho+', headerShown: true, animation: 'fade' }} />
+        <Stack.Screen name="settings" options={{ title: 'Ajustes', headerShown: true, ...drillIn }} />
+        <Stack.Screen name="together" options={{ title: 'Cantinho+', headerShown: true, ...drillIn }} />
       </Stack.Protected>
     </Stack>
   );
