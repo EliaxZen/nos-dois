@@ -33,6 +33,7 @@ import {
 import { citySlug, lookupCep } from '../src/lib/location.js';
 import { emptyIdeaForDate } from '../src/lib/emptyIdeas.js';
 import { buildNotificationJobs, syncNotifications } from '../src/lib/notifications.js';
+import { onThisDay } from '../src/lib/memories.js';
 import { formatSeenAgo, isOnline, presenceLine, shouldAnnouncePing, syncLine } from '../src/lib/presence.js';
 import { explainCoupleCode, explainPairNetworkError } from '../src/lib/pairCode.js';
 import { questionForDate } from '../src/lib/dailyQuestions.js';
@@ -860,6 +861,30 @@ const cases = [
       const flip = env.enc.slice(0, 40) + (env.enc[40] === 'A' ? 'B' : 'A') + env.enc.slice(41);
       assert.throws(() => decryptState(key, { v: 2, enc: flip }));
     }
+  }),
+
+  test('ME-02: neste dia pega planos únicos e datas de anos anteriores', () => {
+    const list = onThisDay(
+      [
+        { id: 'a', title: 'Primeiro jantar', date: '2024-11-29' },
+        { id: 'b', title: 'Cinema', date: '2025-11-29', repeat: 'once' },
+        { id: 'c', title: 'Toda semana', date: '2023-11-29', repeat: 'weekly' },
+        { id: 'd', title: 'Hoje', date: '2026-11-29' },
+        { id: 'e', title: 'Rascunho', date: '2025-11-29', privateDraft: true },
+        { id: 'f', title: 'Outro dia', date: '2025-11-28' },
+      ],
+      [{ id: 'm', title: 'Namoro', date: '2022-11-29' }, { id: 'x', title: 'quebrada', date: '2022-13-29' }],
+      '2026-11-29'
+    );
+    assert.deepEqual(
+      list.map((m) => [m.id, m.yearsAgo]),
+      [
+        ['b', 1],
+        ['a', 2],
+        ['m', 4],
+      ]
+    );
+    assert.deepEqual(onThisDay(null, undefined, '2026-01-01'), []);
   }),
 
   test('SY-01: merge por campo — título de um e hora do outro sobrevivem; 1.0 continua LWW', () => {

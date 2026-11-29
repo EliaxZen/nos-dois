@@ -1,11 +1,12 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import { formatLong } from '../../lib/dates';
+import { yearsAgoLabel } from '../../lib/memories';
 import { openEventForm, openTogether } from '../../lib/navigate';
 import { space } from '../../theme';
 import { ActionRow, Group } from '../primitives';
 
-export default function GlanceGroup({ milestone, untilLabel, weekGlance, freeDays, markEventSeen }) {
+export default function GlanceGroup({ milestone, untilLabel, weekGlance, freeDays, markEventSeen, memories = [] }) {
   return (
     <Group title="Num olhar" style={styles.glanceGroup}>
       {milestone ? (
@@ -19,6 +20,17 @@ export default function GlanceGroup({ milestone, untilLabel, weekGlance, freeDay
           accessibilityHint="Abre o Cantinho+"
         />
       ) : null}
+      {memories.slice(0, 2).map((m) => (
+        <ActionRow
+          key={`memo-${m.kind}-${m.id}`}
+          icon="time-outline"
+          label={`Neste dia · ${yearsAgoLabel(m.yearsAgo).toLowerCase()}`}
+          detail={m.title}
+          onPress={openTogether}
+          accessibilityLabel={`Neste dia, ${yearsAgoLabel(m.yearsAgo).toLowerCase()}: ${m.title}`}
+          accessibilityHint="Abre as memórias no Cantinho+"
+        />
+      ))}
       {weekGlance.map((item) => (
         <ActionRow
           key={item.occurrenceKey || item.id}

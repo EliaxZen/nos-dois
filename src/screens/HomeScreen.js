@@ -14,6 +14,7 @@ import {
 import { emptyIdeaForDate } from '../lib/emptyIdeas';
 import { daysUntil, nextMilestone } from '../lib/coupleBag';
 import { freeTogetherDays } from '../lib/freeSlots';
+import { onThisDay } from '../lib/memories';
 import { openEventForm } from '../lib/navigate';
 import { seasonAccent } from '../lib/seasonTheme';
 import { colors, greetingAside } from '../theme';
@@ -173,6 +174,7 @@ export default function HomeScreen() {
     until === 0 ? 'É hoje' : until === 1 ? 'Falta 1 dia' : until > 0 ? `Faltam ${until} dias` : 'Data nossa';
   // items já expande repetições (semanal, fins de semana) — events cru marcava dia ocupado como livre.
   const freeDays = useMemo(() => freeTogetherDays(items, todayISO(), 7).slice(0, 3), [items]);
+  const memories = useMemo(() => onThisDay(events, bag && bag.milestones, todayISO()), [events, bag]);
   const weekGlance = items.filter((item) => item && item.date >= todayISO()).slice(0, 3);
   const ideaTitle = extras.dateIdea && extras.dateIdea.title;
   const ideaVote = ideaTitle && bag && bag.ideaVotes && bag.ideaVotes[ideaTitle];
@@ -301,6 +303,7 @@ export default function HomeScreen() {
           weekGlance={weekGlance}
           freeDays={freeDays}
           markEventSeen={markEventSeen}
+          memories={memories}
         />
 
         {/* 5) Below fold — weekend only when there is agenda */}
