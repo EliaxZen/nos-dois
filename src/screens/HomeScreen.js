@@ -1,8 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
-import { hapticSelect, hapticTap } from '../lib/haptics';
+import { Platform, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { hapticTap } from '../lib/haptics';
 import { useApp } from '../context/AppContext';
 import { formatLong, getWeekendISOs, todayISO, visibleItems } from '../lib/dates';
 import {
@@ -16,26 +14,21 @@ import {
 import { emptyIdeaForDate } from '../lib/emptyIdeas';
 import { daysUntil, nextMilestone } from '../lib/coupleBag';
 import { freeTogetherDays } from '../lib/freeSlots';
-import { openEventForm, openInfo, openSettings, openTogether } from '../lib/navigate';
+import { openEventForm } from '../lib/navigate';
 import { seasonAccent } from '../lib/seasonTheme';
-import { colors, greeting, greetingAside, personName, radius, shadow, space, type } from '../theme';
-import { QuoteLoader, WeatherLoader } from '../ui/CuteLoaders';
+import { colors, greetingAside } from '../theme';
+import { WeatherLoader } from '../ui/CuteLoaders';
 import { Screen, useLayout } from '../ui/layout';
-import { FadeIn, ListEnter, PressableScale } from '../ui/motion';
-import {
-  ActionRow,
-  CoupleAvatars,
-  EmptyState,
-  EventCard,
-  Fab,
-  Group,
-  SectionTitle,
-  StatusPill,
-} from '../ui/primitives';
+import { FadeIn, ListEnter } from '../ui/motion';
+import { EmptyState, EventCard, Fab, SectionTitle } from '../ui/primitives';
+import GlanceGroup from '../ui/home/GlanceGroup';
+import HomeHero from '../ui/home/HomeHero';
+import IdeaVote from '../ui/home/IdeaVote';
+import LaterSection from '../ui/home/LaterSection';
+import WeekendSection from '../ui/home/WeekendSection';
 import TodayExtras from '../ui/TodayExtras';
 import DayPicker from '../ui/WeekStrip';
 
-const tapVerb = Platform.OS === 'web' ? 'Clique' : 'Toque';
 const LATER_CAP = 3;
 
 export default function HomeScreen() {
@@ -209,38 +202,7 @@ export default function HomeScreen() {
     : emptyIdea;
   const voteRow =
     ideaTitle && selected === todayISO() ? (
-      <View style={styles.voteRow}>
-        <Text style={styles.voteTitle}>Curtiu a ideia de hoje?</Text>
-        <View style={styles.heroActions}>
-          {[
-            ['like', 'Curtir'],
-            ['pass', 'Passar'],
-          ].map(([choice, label]) => {
-            const on = !!ideaVote && ideaVote[who] === choice;
-            return (
-              <PressableScale
-                key={choice}
-                style={[styles.voteBtn, on && styles.voteBtnOn]}
-                accessibilityLabel={`${label} a ideia ${ideaTitle}`}
-                accessibilityState={{ selected: on }}
-                onPress={() => voteIdea(choice)}
-              >
-                <Text style={[styles.voteText, on && styles.voteTextOn]}>{label}</Text>
-              </PressableScale>
-            );
-          })}
-        </View>
-        {ideaVote && ideaVote.elias === 'like' && ideaVote.erica === 'like' ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityHint="Abre o formulário com a ideia"
-            onPress={() => openEventForm({ ideaTitle, ideaDate: selected })}
-            style={styles.matchBtn}
-          >
-            <Text style={styles.matchLink}>Os dois curtiram! {tapVerb} aqui pra combinar.</Text>
-          </Pressable>
-        ) : null}
-      </View>
+      <IdeaVote who={who} ideaTitle={ideaTitle} ideaVote={ideaVote} selected={selected} onVote={voteIdea} />
     ) : null;
 
   return (
@@ -262,102 +224,16 @@ export default function HomeScreen() {
         }
       >
         {/* 1) Hero — brand + greeting only */}
-        <FadeIn>
-          <LinearGradient
-            colors={[colors.gold, season.wash || colors.peach]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={[styles.hero, compact && styles.heroCompact]}
-          >
-            <View style={styles.heroTop}>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text
-                  style={styles.brand}
-                  numberOfLines={1}
-                  accessibilityRole="header"
-                  {...(Platform.OS === 'web' ? { dataSet: { translate: 'no' } } : null)}
-                >
-                  Nós Dois
-                </Text>
-                <Text style={styles.greet} numberOfLines={1}>
-                  {greeting()}, {personName(who)}
-                </Text>
-                {pending.quote ? (
-                  <View style={styles.quoteWait}>
-                    <QuoteLoader />
-                  </View>
-                ) : softLine ? (
-                  <Text style={styles.quote} numberOfLines={2}>
-                    {softLine}
-                  </Text>
-                ) : null}
-              </View>
-              <CoupleAvatars size={compact ? 40 : 46} />
-            </View>
-            <View style={[styles.heroRow, compact && styles.heroRowStack]}>
-              <StatusPill synced={synced} code={coupleCode} presenceLabel={presenceLabel} />
-              <View style={[styles.heroActions, compact && styles.heroActionsStart]} accessibilityRole="toolbar">
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Informações"
-                  accessibilityHint="Abre o guia do Nós Dois"
-                  hitSlop={8}
-                  style={[styles.iconBtn, { backgroundColor: colors.okSoft }]}
-                  onPress={() => {
-                    hapticSelect();
-                    openInfo();
-                  }}
-                >
-                  <Ionicons
-                    name="information-circle-outline"
-                    size={20}
-                    color={colors.ink}
-                    accessibilityElementsHidden
-                    importantForAccessibility="no-hide-descendants"
-                  />
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Cantinho mais"
-                  accessibilityHint="Listas, datas e cápsulas"
-                  hitSlop={8}
-                  style={[styles.iconBtn, { backgroundColor: colors.blush }]}
-                  onPress={() => {
-                    hapticSelect();
-                    openTogether();
-                  }}
-                >
-                  <Ionicons
-                    name="sparkles-outline"
-                    size={20}
-                    color={colors.ink}
-                    accessibilityElementsHidden
-                    importantForAccessibility="no-hide-descendants"
-                  />
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Ajustes"
-                  accessibilityHint="Abre código, lugar e lembretes"
-                  hitSlop={8}
-                  style={[styles.iconBtn, { backgroundColor: colors.lilacSoft }]}
-                  onPress={() => {
-                    hapticSelect();
-                    openSettings();
-                  }}
-                >
-                  <Ionicons
-                    name="settings-outline"
-                    size={20}
-                    color={colors.ink}
-                    accessibilityElementsHidden
-                    importantForAccessibility="no-hide-descendants"
-                  />
-                </Pressable>
-              </View>
-            </View>
-          </LinearGradient>
-        </FadeIn>
+        <HomeHero
+          who={who}
+          compact={compact}
+          season={season}
+          quotePending={pending.quote}
+          softLine={softLine}
+          synced={synced}
+          coupleCode={coupleCode}
+          presenceLabel={presenceLabel}
+        />
 
         {/* 2) Week — day picker */}
         <SectionTitle title="Próximos dias" />
@@ -421,131 +297,29 @@ export default function HomeScreen() {
         </FadeIn>
 
         {/* 4) Num olhar — contagem, semana e dias livres numa lista só */}
-        <Group title="Num olhar" style={styles.glanceGroup}>
-          {milestone ? (
-            <ActionRow
-              key="milestone"
-              icon="heart-outline"
-              label={untilLabel}
-              detail={milestone.title}
-              onPress={openTogether}
-              accessibilityLabel={`${untilLabel}: ${milestone.title}`}
-              accessibilityHint="Abre o Cantinho+"
-            />
-          ) : null}
-          {weekGlance.map((item) => (
-            <ActionRow
-              key={item.occurrenceKey || item.id}
-              icon="calendar-outline"
-              label={item.title}
-              detail={formatLong(item.date)}
-              onPress={() => {
-                if (item.id) markEventSeen(item.id).catch(() => {});
-                openEventForm({ eventId: item.id, ideaDate: item.date, ideaTitle: item.title });
-              }}
-              accessibilityLabel={`${formatLong(item.date)} · ${item.title}`}
-            />
-          ))}
-          {freeDays.length ? (
-            <ActionRow
-              key="free"
-              icon="sunny-outline"
-              label="Estamos livres?"
-              detail={freeDays.map((iso) => formatLong(iso)).join(' · ')}
-              onPress={openTogether}
-              accessibilityLabel={`Estamos livres? ${freeDays.map((iso) => formatLong(iso)).join(', ')}`}
-              accessibilityHint="Abre o Cantinho+"
-            />
-          ) : null}
-        </Group>
+        <GlanceGroup
+          milestone={milestone}
+          untilLabel={untilLabel}
+          weekGlance={weekGlance}
+          freeDays={freeDays}
+          markEventSeen={markEventSeen}
+        />
 
         {/* 5) Below fold — weekend only when there is agenda */}
         {!agendaEmpty ? (
-          <>
-            <SectionTitle title="Este fim de semana" count={weekendItems.length || undefined} />
-            <View style={styles.weekend}>
-              <Text style={styles.weekendLead}>
-                {weekendItems.length
-                  ? `${tapVerb} num dia para ver os planos lá em cima`
-                  : 'Fim de semana livre por enquanto.'}
-              </Text>
-              {weekend.map((iso) => {
-                const dayItems = weekendItems.filter((item) => item.date === iso);
-                const daySky = extras.forecast && extras.forecast.days ? extras.forecast.days[iso] : null;
-                const isOpen = iso === selected;
-                return (
-                  <View key={iso} style={[styles.dayBlock, isOpen && styles.dayBlockOn]}>
-                    <PressableScale
-                      accessibilityLabel={formatLong(iso)}
-                      accessibilityState={{ selected: isOpen }}
-                      accessibilityHint="Seleciona este dia na agenda"
-                      onPress={() => setSelected(iso)}
-                      style={{ width: '100%' }}
-                    >
-                      <View style={styles.dayLabelRow}>
-                        <Text style={styles.dayLabel} numberOfLines={2}>
-                          {formatLong(iso)}
-                        </Text>
-                        {daySky ? (
-                          <Text style={styles.daySky} numberOfLines={1}>
-                            {daySky.label} · {daySky.max}°
-                          </Text>
-                        ) : null}
-                      </View>
-                    </PressableScale>
-                    {isOpen && dayItems.length ? (
-                      <Text style={styles.emptyDay}>Os planos deste dia estão acima.</Text>
-                    ) : dayItems.length ? (
-                      dayItems.map((item, index) => (
-                        <ListEnter key={item.occurrenceKey} index={index}>
-                          <EventCard
-                            item={item}
-                            onPress={() => {
-                              markEventSeen(item.id).catch(() => {});
-                              openEventForm({ eventId: item.id });
-                            }}
-                          />
-                        </ListEnter>
-                      ))
-                    ) : isOpen ? (
-                      <Text style={styles.emptyDay}>Livre neste dia.</Text>
-                    ) : null}
-                  </View>
-                );
-              })}
-            </View>
-          </>
+          <WeekendSection
+            weekend={weekend}
+            weekendItems={weekendItems}
+            forecastDays={extras.forecast && extras.forecast.days}
+            selected={selected}
+            onSelect={setSelected}
+            markEventSeen={markEventSeen}
+          />
         ) : null}
 
         {/* 6) Por vir — capped, same card language */}
         {!agendaEmpty && laterShown.length ? (
-          <>
-            <SectionTitle title="Por vir" count={later.length} />
-            {laterShown.map((iso) => {
-              const dayItems = later.filter((item) => item.date === iso);
-              return (
-                <View key={iso} style={styles.dayBlock}>
-                  <Text style={styles.dayLabel}>{formatLong(iso)}</Text>
-                  {dayItems.map((item, index) => (
-                    <ListEnter key={item.occurrenceKey} index={index}>
-                      <EventCard
-                        item={item}
-                        onPress={() => {
-                          markEventSeen(item.id).catch(() => {});
-                          openEventForm({ eventId: item.id });
-                        }}
-                      />
-                    </ListEnter>
-                  ))}
-                </View>
-              );
-            })}
-            {laterHidden > 0 ? (
-              <Text style={styles.moreLater}>
-                + {laterHidden} dia{laterHidden > 1 ? 's' : ''} além
-              </Text>
-            ) : null}
-          </>
+          <LaterSection later={later} laterShown={laterShown} laterHidden={laterHidden} markEventSeen={markEventSeen} />
         ) : null}
       </ScrollView>
 
@@ -571,106 +345,5 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  hero: {
-    borderRadius: radius.xl,
-    borderWidth: 2,
-    borderColor: colors.line,
-    ...shadow.raised,
-    paddingVertical: space.xl,
-    paddingHorizontal: space.xl,
-    marginTop: space.sm,
-    marginRight: 6,
-  },
-  heroCompact: { paddingVertical: space.lg, paddingHorizontal: space.lg, borderRadius: radius.lg },
-  heroTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    overflow: 'visible',
-    paddingRight: 2,
-    paddingBottom: space.xs,
-  },
-  brand: { ...type.display },
-  greet: { ...type.label, color: colors.ink, marginTop: space.xs, fontWeight: '800' },
-  quote: { ...type.meta, marginTop: space.sm, color: colors.ink, flexShrink: 1 },
-  quoteWait: { marginTop: space.sm, marginRight: -space.sm },
-  heroRow: {
-    marginTop: space.lg,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: space.sm,
-    flexWrap: 'wrap',
-  },
-  heroRowStack: { flexDirection: 'column', alignItems: 'flex-start' },
-  heroActions: { flexDirection: 'row', gap: space.sm, justifyContent: 'flex-end' },
-  heroActionsStart: { justifyContent: 'flex-start' },
-  iconBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.md,
-    backgroundColor: colors.card,
-    borderWidth: 2,
-    borderColor: colors.line,
-    ...shadow.card,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  glanceGroup: { marginTop: space.section },
-  weekend: {
-    backgroundColor: colors.card,
-    borderRadius: radius.lg,
-    borderWidth: 2,
-    borderColor: colors.line,
-    ...shadow.card,
-    padding: space.lg,
-    marginBottom: space.md,
-  },
-  weekendLead: { ...type.meta, marginBottom: space.md },
-  dayBlock: { marginBottom: space.sm },
-  dayBlockOn: {
-    backgroundColor: colors.blush,
-    borderRadius: radius.md,
-    padding: space.sm,
-  },
-  dayLabelRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: space.sm,
-    minHeight: 44,
-    flexWrap: 'wrap',
-    width: '100%',
-    alignSelf: 'stretch',
-  },
-  dayLabel: { ...type.label, color: colors.ink, flexShrink: 1 },
-  daySky: { ...type.caption, color: colors.teal, flexShrink: 1 },
-  emptyDay: { ...type.meta, marginBottom: space.sm },
-  moreLater: { ...type.meta, marginBottom: space.lg, fontWeight: '600' },
   fabWrap: { position: 'absolute', zIndex: 20 },
-  voteRow: {
-    backgroundColor: colors.blush,
-    borderRadius: radius.lg,
-    borderWidth: 2,
-    borderColor: colors.line,
-    padding: space.lg,
-    marginTop: space.sm,
-    marginBottom: space.sm,
-    gap: space.md,
-  },
-  voteTitle: { ...type.label, color: colors.ink },
-  voteBtn: {
-    backgroundColor: colors.card,
-    borderRadius: radius.pill,
-    borderWidth: 2,
-    borderColor: colors.line,
-    paddingHorizontal: space.lg,
-    minHeight: 44,
-    justifyContent: 'center',
-  },
-  voteBtnOn: { backgroundColor: colors.ink },
-  voteText: { ...type.chip, color: colors.ink, fontWeight: '800' },
-  voteTextOn: { color: colors.white },
-  matchBtn: { minHeight: 44, justifyContent: 'center' },
-  matchLink: { ...type.label, color: colors.roseDark, textDecorationLine: 'underline' },
 });
