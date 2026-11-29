@@ -50,6 +50,7 @@ export function PressableScale({
         center ? styles.pressCenter : null,
         typeof style === 'function' ? style(state) : style,
         webPressStyle(state, disabled),
+        state.pressed && !disabled ? styles.sunk : null,
       ]}
       onPress={(event) => {
         if (!onPress) return;
@@ -349,6 +350,8 @@ export function ScreenExit({ children, active }) {
 }
 
 const styles = StyleSheet.create({
+  // neo-brutalista: ao tocar, o bloco desce até a sombra dura (que some)
+  sunk: { transform: [{ translateX: 3 }, { translateY: 3 }], boxShadow: 'none' },
   pressCenter: {
     alignItems: 'center',
     justifyContent: 'center',

@@ -1,9 +1,9 @@
 /**
  * Elevação em `boxShadow` (RN 0.76+ / nova arquitetura, igual no web).
- * Três níveis leves, tingidos de rose — a hierarquia vem da tipografia, não da sombra.
+ * Sombra dura deslocada, sem blur — cara de adesivo/recorte de papel.
  */
 export const shadow = {
-  card: { boxShadow: '0 2px 8px rgba(120, 72, 92, 0.07)' },
-  raised: { boxShadow: '0 6px 18px rgba(120, 72, 92, 0.12)' },
-  fab: { boxShadow: '0 6px 16px rgba(169, 68, 95, 0.28)' },
+  card: { boxShadow: '3px 3px 0px #141210' },
+  raised: { boxShadow: '6px 6px 0px #141210' },
+  fab: { boxShadow: '4px 4px 0px #141210' },
 };

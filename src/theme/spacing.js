@@ -11,9 +11,9 @@ export const space = {
 
 /** chip/pill = capsule; sm = campos; md = botões e cards de plano; lg = blocos; xl = hero e diálogos. */
 export const radius = {
-  sm: 12,
-  md: 16,
-  lg: 20,
-  xl: 28,
+  sm: 8,
+  md: 12,
+  lg: 14,
+  xl: 20,
   pill: 999,
 };

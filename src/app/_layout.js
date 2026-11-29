@@ -4,10 +4,12 @@ import { Appearance, Platform } from 'react-native';
 import { ThemeProvider } from '@react-navigation/native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useFonts } from 'expo-font';
+import { BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold } from '@expo-google-fonts/bricolage-grotesque';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppProvider, useApp } from '../context/AppContext';
 import ErrorBoundary from '../ui/ErrorBoundary';
-import { colors } from '../theme';
+import { colors, displayFont } from '../theme';
 import { nosDoisNavigationTheme } from '../theme/navigation';
 import SoftDialogHost from '../ui/SoftDialogHost';
 import { installWebChrome } from '../ui/webChrome';
@@ -62,7 +64,7 @@ function RootStack() {
         headerShadowVisible: false,
         headerStyle: { backgroundColor: colors.bg },
         headerTintColor: colors.ink,
-        headerTitleStyle: { color: colors.ink, fontWeight: '700' },
+        headerTitleStyle: { color: colors.ink, fontFamily: displayFont },
         contentStyle: { backgroundColor: colors.bg },
         animation: 'fade_from_bottom',
       }}
@@ -89,6 +91,7 @@ function RootStack() {
 }
 
 export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts({ BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold });
   useEffect(() => {
     try {
       Appearance.setColorScheme('light');
@@ -97,6 +100,9 @@ export default function RootLayout() {
     }
     return startOtaUpdateChecks();
   }, []);
+
+  // sem fonte = títulos caem no fallback; com erro, segue com a fonte do sistema
+  if (!fontsLoaded && !fontError) return null;
 
   return (
     <ErrorBoundary>

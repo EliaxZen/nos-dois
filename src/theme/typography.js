@@ -8,37 +8,37 @@ export const font = Platform.select({
   default: undefined,
 });
 
+/** Display (Bricolage Grotesque, carregada em app/_layout). Peso vem do arquivo, não de fontWeight. */
+export const displayFont = 'BricolageGrotesque_800ExtraBold';
+export const displayFontBold = 'BricolageGrotesque_700Bold';
+
 export const type = {
   display: {
-    fontFamily: font,
-    fontSize: 36,
-    lineHeight: 42,
-    fontWeight: '700',
-    letterSpacing: -0.7,
+    fontFamily: displayFont,
+    fontSize: 42,
+    lineHeight: 46,
+    letterSpacing: -1.4,
     color: colors.ink,
   },
   title: {
-    fontFamily: font,
-    fontSize: 28,
+    fontFamily: displayFont,
+    fontSize: 30,
     lineHeight: 34,
-    fontWeight: '700',
-    letterSpacing: -0.4,
+    letterSpacing: -0.9,
     color: colors.ink,
   },
   titleSm: {
-    fontFamily: font,
+    fontFamily: displayFont,
     fontSize: 22,
     lineHeight: 28,
-    fontWeight: '700',
-    letterSpacing: -0.3,
+    letterSpacing: -0.5,
     color: colors.ink,
   },
   section: {
-    fontFamily: font,
-    fontSize: 17,
-    lineHeight: 22,
-    fontWeight: '700',
-    letterSpacing: -0.2,
+    fontFamily: displayFontBold,
+    fontSize: 19,
+    lineHeight: 24,
+    letterSpacing: -0.3,
     color: colors.ink,
   },
   body: {
@@ -73,7 +73,8 @@ export const type = {
     fontFamily: font,
     fontSize: 12,
     lineHeight: 16,
-    fontWeight: '600',
+    fontWeight: '700',
+    letterSpacing: 0.6,
     color: colors.muted,
   },
   /** Texto de botão — 16 bold, sem quebrar o alvo de 48dp */
@@ -81,7 +82,8 @@ export const type = {
     fontFamily: font,
     fontSize: 16,
     lineHeight: 20,
-    fontWeight: '700',
+    fontWeight: '800',
+    letterSpacing: 0.2,
     color: colors.ink,
   },
   /** Chips e pills — 13 em vez de 12: legível no Android sem escalar o layout */
@@ -103,10 +105,9 @@ export const type = {
   },
   /** Código do casal (ABC-DEF) — grande, espaçado, tabular */
   code: {
-    fontFamily: font,
+    fontFamily: displayFont,
     fontSize: 34,
     lineHeight: 40,
-    fontWeight: '700',
     letterSpacing: 4,
     fontVariant: ['tabular-nums'],
     color: colors.ink,

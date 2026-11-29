@@ -1,6 +1,6 @@
 import { colors } from '../theme/colors.js';
 
-/** Tons extras por estação — sem trocar a marca cream/rose. */
+/** Tons extras por estação — sem trocar a marca papel/coral. */
 export function seasonAccent(theme = 'auto', date = new Date()) {
   let key = theme;
   if (!key || key === 'auto') {
@@ -12,10 +12,10 @@ export function seasonAccent(theme = 'auto', date = new Date()) {
   }
   const map = {
     summer: { wash: colors.peach, ink: colors.roseDark, label: 'verão' },
-    autumn: { wash: '#F3E0D0', ink: '#8A5A3A', label: 'outono' },
-    winter: { wash: colors.mist, ink: colors.lilac, label: 'inverno' },
-    spring: { wash: colors.blush, ink: colors.rose, label: 'primavera' },
-    anniversary: { wash: colors.lilacSoft, ink: colors.lilac, label: 'nosso dia' },
+    autumn: { wash: colors.peach, ink: colors.goldDark, label: 'outono' },
+    winter: { wash: colors.mist, ink: colors.lilacDark, label: 'inverno' },
+    spring: { wash: colors.blush, ink: colors.roseDark, label: 'primavera' },
+    anniversary: { wash: colors.lilacSoft, ink: colors.lilacDark, label: 'nosso dia' },
   };
   return map[key] || map.spring;
 }

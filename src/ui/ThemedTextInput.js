@@ -42,10 +42,10 @@ export default function ThemedTextInput({ style, placeholderTextColor, variant, 
 const styles = StyleSheet.create({
   field: {
     ...type.body,
-    backgroundColor: colors.soft,
+    backgroundColor: colors.card,
     borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderWidth: 2,
+    borderColor: colors.line,
     paddingHorizontal: space.lg,
     paddingVertical: space.md,
     minHeight: 50,
@@ -60,6 +60,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
   },
   area: { minHeight: 96, textAlignVertical: 'top' },
-  focused: { borderColor: colors.rose, backgroundColor: colors.card },
+  focused: { backgroundColor: colors.soft, boxShadow: '3px 3px 0px #FF6B57' },
   invalid: { borderColor: colors.danger },
 });

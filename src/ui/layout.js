@@ -184,7 +184,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.xl,
     borderWidth: 1,
     borderColor: colors.border,
-    backgroundColor: 'rgba(255,252,250,0.72)',
+    backgroundColor: colors.bg,
     ...(shadow.card || {}),
     overflow: 'hidden',
     paddingTop: space.sm,
@@ -201,7 +201,7 @@ const styles = StyleSheet.create({
     width: 240,
     height: 240,
     borderRadius: 120,
-    backgroundColor: 'rgba(212, 106, 134, 0.13)',
+    backgroundColor: 'rgba(255, 107, 87, 0.16)',
   },
   blobLilac: {
     position: 'absolute',
@@ -210,7 +210,7 @@ const styles = StyleSheet.create({
     width: 280,
     height: 280,
     borderRadius: 140,
-    backgroundColor: 'rgba(154, 123, 184, 0.12)',
+    backgroundColor: 'rgba(91, 124, 255, 0.12)',
   },
   blobPeach: {
     position: 'absolute',
@@ -219,6 +219,6 @@ const styles = StyleSheet.create({
     width: 200,
     height: 200,
     borderRadius: 100,
-    backgroundColor: 'rgba(246, 226, 214, 0.7)',
+    backgroundColor: 'rgba(255, 200, 61, 0.28)',
   },
 });

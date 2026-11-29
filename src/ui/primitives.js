@@ -1,6 +1,7 @@
 import React from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { hapticSelect, hapticTap } from '../lib/haptics';
 import { repeatLabel } from '../lib/options';
 import { colors, font, motion, people, personColor, radius, shadow, solidOf, space, type } from '../theme';
 import { HeartLoader, PressableScale, PulseDot, SettleIn } from './motion';
@@ -24,13 +25,13 @@ export function Avatar({ personId, size = 42 }) {
         alignItems: 'center',
         justifyContent: 'center',
         borderWidth: 2,
-        borderColor: colors.white,
+        borderColor: colors.line,
       }}
     >
       <Text
         maxFontSizeMultiplier={1.2}
         // inicial proporcional ao círculo — não é um passo da escala de texto
-        style={{ color: colors.white, fontWeight: '700', fontFamily: font, fontSize: size * 0.42 }}
+        style={{ color: colors.ink, fontWeight: '900', fontFamily: font, fontSize: size * 0.42 }}
       >
         {person.initial}
       </Text>
@@ -67,7 +68,7 @@ export function CoupleAvatars({ size = 44 }) {
             },
           ]}
         >
-          <Ionicons name="heart" size={Math.max(8, heart - 7)} color={colors.white} />
+          <Ionicons name="heart" size={Math.max(8, heart - 7)} color={colors.roseDark} />
         </SettleIn>
       </View>
     </SettleIn>
@@ -80,7 +81,10 @@ export function Chip({ label, active, onPress, color = colors.teal, accessibilit
   const fill = solidOf(color);
   return (
     <Pressable
-      onPress={onPress}
+      onPress={(e) => {
+        if (!active) hapticSelect();
+        if (onPress) onPress(e);
+      }}
       accessibilityRole="button"
       accessibilityLabel={typeof label === 'string' ? label : undefined}
       accessibilityHint={accessibilityHint}
@@ -89,7 +93,7 @@ export function Chip({ label, active, onPress, color = colors.teal, accessibilit
       style={(state) => [
         styles.chip,
         state.pressed && !active && styles.chipPressed,
-        active && { backgroundColor: fill, borderColor: fill },
+        active && [{ backgroundColor: fill }, styles.chipOn],
         webPressStyle(state),
       ]}
     >
@@ -118,9 +122,12 @@ export function ChipRow({ children, style, columns }) {
 export function SectionTitle({ title, count }) {
   return (
     <View style={styles.sectionRow}>
-      <Text style={styles.sectionTitle} accessibilityRole="header" accessibilityLevel={2}>
-        {title}
-      </Text>
+      <View style={styles.sectionTitleWrap}>
+        <View style={styles.sectionMark} />
+        <Text style={styles.sectionTitle} accessibilityRole="header" accessibilityLevel={2}>
+          {title}
+        </Text>
+      </View>
       {count != null ? (
         <View style={styles.sectionBadge} accessible accessibilityLabel={`${count} planos`}>
           <Text style={styles.sectionCount}>{count}</Text>
@@ -232,11 +239,11 @@ export function ActionRow({
 }
 
 const BUTTON = {
-  primary: { bg: colors.roseDark, fg: colors.white, icon: colors.white },
-  teal: { bg: colors.teal, fg: colors.white, icon: colors.white },
-  outline: { bg: colors.card, fg: colors.ink, icon: colors.teal, border: colors.border },
-  ghost: { bg: 'transparent', fg: colors.muted, icon: colors.muted },
-  danger: { bg: 'transparent', fg: colors.danger, icon: colors.danger },
+  primary: { bg: colors.rose, fg: colors.ink, icon: colors.ink, border: colors.line },
+  teal: { bg: colors.teal, fg: colors.white, icon: colors.white, border: colors.line },
+  outline: { bg: colors.card, fg: colors.ink, icon: colors.ink, border: colors.line },
+  ghost: { bg: 'transparent', fg: colors.ink, icon: colors.ink, underline: true },
+  danger: { bg: colors.alertSoft, fg: colors.danger, icon: colors.danger, border: colors.line },
 };
 
 export function Button({ label, onPress, variant = 'primary', loading, icon, disabled, style }) {
@@ -245,7 +252,10 @@ export function Button({ label, onPress, variant = 'primary', loading, icon, dis
 
   return (
     <PressableScale
-      onPress={onPress}
+      onPress={(e) => {
+        if (variant === 'primary' || variant === 'teal') hapticTap();
+        if (onPress) onPress(e);
+      }}
       disabled={busy || !!disabled}
       accessibilityLabel={label}
       accessibilityState={{ busy, disabled: busy || !!disabled }}
@@ -253,8 +263,8 @@ export function Button({ label, onPress, variant = 'primary', loading, icon, dis
       style={[
         styles.button,
         { backgroundColor: v.bg },
-        v.border && { borderWidth: 1, borderColor: v.border },
-        disabled && !busy && styles.buttonOff,
+        v.border && [{ borderWidth: 2, borderColor: v.border }, shadow.card],
+        disabled && !busy && (v.border ? styles.buttonOff : styles.buttonOffFlat),
         style,
       ]}
     >
@@ -262,9 +272,17 @@ export function Button({ label, onPress, variant = 'primary', loading, icon, dis
         {busy ? (
           <HeartLoader size={13} color={v.icon} mono />
         ) : icon ? (
-          <Ionicons name={icon} size={18} color={v.icon} />
+          <Ionicons name={icon} size={18} color={disabled ? colors.muted : v.icon} />
         ) : null}
-        <Text style={[styles.buttonText, { color: v.fg }]} numberOfLines={2}>
+        <Text
+          style={[
+            styles.buttonText,
+            { color: v.fg },
+            v.underline && styles.buttonTextLink,
+            disabled && !busy && styles.buttonTextOff,
+          ]}
+          numberOfLines={2}
+        >
           {label}
         </Text>
       </View>
@@ -315,7 +333,7 @@ export function EmptyState({ icon = 'cafe-outline', title, text, actionLabel, on
           style={styles.emptyCta}
         >
           <View style={styles.buttonRow}>
-            <Ionicons name="heart" size={14} color={colors.white} accessibilityElementsHidden />
+            <Ionicons name="heart" size={14} color={colors.ink} accessibilityElementsHidden />
             <Text style={styles.emptyCtaText} numberOfLines={2}>
               {actionLabel}
             </Text>
@@ -398,7 +416,7 @@ export function Fab({ label = 'Combinar', compact, onPress, style }) {
       center
     >
       <View style={[styles.fabInner, compact && styles.fabInnerCompact]}>
-        <Ionicons name="add" size={22} color={colors.white} accessibilityElementsHidden />
+        <Ionicons name="add" size={24} color={colors.ink} accessibilityElementsHidden />
         {compact ? null : <Text style={styles.fabText}>{label}</Text>}
       </View>
     </PressableScale>
@@ -411,11 +429,11 @@ const styles = StyleSheet.create({
   couple: { flexDirection: 'row', alignItems: 'center', position: 'relative' },
   heartBadge: {
     position: 'absolute',
-    backgroundColor: colors.roseDark,
+    backgroundColor: colors.gold,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 2,
-    borderColor: colors.white,
+    borderColor: colors.line,
   },
   miniCouple: { flexDirection: 'row', alignItems: 'center' },
   sectionRow: {
@@ -426,9 +444,22 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: space.sm,
   },
-  sectionTitle: { ...type.section, flex: 1 },
+  sectionTitleWrap: { flexShrink: 1, alignSelf: 'flex-start', paddingHorizontal: 2 },
+  // marca-texto amarelo atrás do título — hierarquia sem aumentar a fonte
+  sectionMark: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 1,
+    height: 10,
+    backgroundColor: colors.gold,
+    borderRadius: 2,
+  },
+  sectionTitle: { ...type.section },
   sectionBadge: {
-    backgroundColor: colors.peach,
+    backgroundColor: colors.gold,
+    borderWidth: 2,
+    borderColor: colors.line,
     borderRadius: radius.pill,
     minWidth: 24,
     height: 24,
@@ -436,14 +467,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: space.sm,
   },
-  sectionCount: { ...type.caption, color: colors.roseDark, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  sectionCount: { ...type.caption, color: colors.ink, fontWeight: '900', fontVariant: ['tabular-nums'] },
   setting: {
     marginTop: space.lg,
     backgroundColor: colors.card,
     borderRadius: radius.lg,
     padding: space.lg,
-    borderWidth: hairline,
-    borderColor: colors.border,
+    borderWidth: 2,
+    borderColor: colors.line,
+    ...shadow.card,
     overflow: 'hidden',
     width: '100%',
     maxWidth: '100%',
@@ -452,19 +484,28 @@ const styles = StyleSheet.create({
   settingIcon: {
     width: 36,
     height: 36,
-    borderRadius: 18,
+    borderRadius: radius.sm,
+    borderWidth: 1.5,
+    borderColor: colors.line,
     backgroundColor: colors.blush,
     alignItems: 'center',
     justifyContent: 'center',
   },
   settingTitle: { ...type.section, flexShrink: 1 },
   settingText: { ...type.meta, marginTop: 2, flexShrink: 1 },
-  groupTitle: { ...type.label, color: colors.muted, marginBottom: space.sm, marginLeft: space.xs },
+  groupTitle: {
+    ...type.caption,
+    color: colors.ink,
+    textTransform: 'uppercase',
+    marginBottom: space.sm,
+    marginLeft: space.xs,
+  },
   group: {
     backgroundColor: colors.card,
     borderRadius: radius.lg,
-    borderWidth: hairline,
-    borderColor: colors.border,
+    borderWidth: 2,
+    borderColor: colors.line,
+    ...shadow.card,
     overflow: 'hidden',
   },
   // inset alinhado ao texto da row (ícone 32 + gap)
@@ -481,7 +522,9 @@ const styles = StyleSheet.create({
   rowIcon: {
     width: 32,
     height: 32,
-    borderRadius: 16,
+    borderRadius: radius.sm,
+    borderWidth: 1.5,
+    borderColor: colors.line,
     backgroundColor: colors.blush,
     alignItems: 'center',
     justifyContent: 'center',
@@ -508,14 +551,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
     paddingVertical: space.sm,
     minHeight: 44,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderWidth: 2,
+    borderColor: colors.line,
     justifyContent: 'center',
     alignItems: 'center',
     width: '100%',
     overflow: 'hidden',
   },
-  chipPressed: { backgroundColor: colors.blush, borderColor: colors.roseLine },
+  chipPressed: { backgroundColor: colors.blush },
+  chipOn: { ...shadow.card },
   chipText: {
     ...type.chip,
     textAlign: 'center',
@@ -532,7 +576,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     marginBottom: space.sm,
   },
-  buttonOff: { opacity: 0.5 },
+  // disabled estrutural (não só opacidade): sem sombra, borda tracejada, fundo apagado
+  buttonOff: {
+    backgroundColor: colors.soft,
+    borderStyle: 'dashed',
+    borderColor: colors.muted,
+    boxShadow: 'none',
+  },
+  buttonOffFlat: { opacity: 0.55 },
+  buttonTextOff: { color: colors.muted },
+  buttonTextLink: { textDecorationLine: 'underline' },
   buttonRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -558,12 +611,15 @@ const styles = StyleSheet.create({
     gap: space.sm,
     maxWidth: '100%',
     flexShrink: 1,
-    borderWidth: hairline,
-    borderColor: colors.border,
+    borderWidth: 2,
+    borderColor: colors.line,
   },
   pillText: { ...type.chip, flexShrink: 1 },
   empty: {
     borderRadius: radius.lg,
+    borderWidth: 2,
+    borderColor: colors.line,
+    borderStyle: 'dashed',
     paddingVertical: space.xl,
     paddingHorizontal: space.lg,
     alignItems: 'flex-start',
@@ -574,6 +630,8 @@ const styles = StyleSheet.create({
     height: 44,
     borderRadius: 22,
     backgroundColor: colors.card,
+    borderWidth: 2,
+    borderColor: colors.line,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: space.xs,
@@ -585,23 +643,26 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     paddingHorizontal: space.lg,
     minHeight: 48,
-    backgroundColor: colors.roseDark,
+    backgroundColor: colors.rose,
     borderRadius: radius.md,
+    borderWidth: 2,
+    borderColor: colors.line,
+    ...shadow.card,
   },
-  emptyCtaText: { ...type.label, color: colors.white, fontWeight: '700', flexShrink: 1 },
+  emptyCtaText: { ...type.label, color: colors.ink, fontWeight: '800', flexShrink: 1 },
   card: {
     borderRadius: radius.md,
     backgroundColor: colors.card,
-    marginBottom: space.sm,
-    borderWidth: hairline,
-    borderColor: colors.border,
+    marginBottom: space.md,
+    borderWidth: 2,
+    borderColor: colors.line,
     overflow: 'hidden',
   },
   cardInner: {
     flexDirection: 'row',
     width: '100%',
   },
-  cardAccent: { width: 4 },
+  cardAccent: { width: 10, borderRightWidth: 2, borderRightColor: colors.line },
   cardBody: {
     flex: 1,
     minWidth: 0,
@@ -610,12 +671,14 @@ const styles = StyleSheet.create({
     paddingRight: space.lg,
   },
   cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: space.sm },
-  cardTitle: { ...type.body, flex: 1, minWidth: 0, fontWeight: '700' },
+  cardTitle: { ...type.body, flex: 1, minWidth: 0, fontWeight: '800' },
   timePill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.xs,
     backgroundColor: colors.okSoft,
+    borderWidth: 1.5,
+    borderColor: colors.line,
     borderRadius: radius.pill,
     paddingHorizontal: space.sm,
     paddingVertical: 2,
@@ -626,8 +689,10 @@ const styles = StyleSheet.create({
   meta: { ...type.meta, flex: 1, minWidth: 0, flexShrink: 1 },
   notes: { ...type.meta, marginTop: space.sm, color: colors.ink, flexShrink: 1 },
   fab: {
-    backgroundColor: colors.roseDark,
+    backgroundColor: colors.rose,
     borderRadius: radius.pill,
+    borderWidth: 2,
+    borderColor: colors.line,
   },
   fabInner: {
     flexDirection: 'row',
@@ -644,5 +709,5 @@ const styles = StyleSheet.create({
     paddingRight: space.lg,
     height: 56,
   },
-  fabText: { ...type.button, color: colors.white },
+  fabText: { ...type.button, color: colors.ink },
 });

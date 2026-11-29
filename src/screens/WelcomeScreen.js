@@ -2,9 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import * as Haptics from 'expo-haptics';
+import { hapticSelect } from '../lib/haptics';
 import { useApp } from '../context/AppContext';
-import { colors, people, radius, solidOf, space, type } from '../theme';
+import { colors, people, radius, space, type } from '../theme';
 import { Screen, useLayout } from '../ui/layout';
 import { FadeIn, PressableScale, ScreenExit } from '../ui/motion';
 import { Avatar, CoupleAvatars } from '../ui/primitives';
@@ -25,7 +25,7 @@ export default function WelcomeScreen() {
   const pick = async (personId) => {
     if (departing) return;
     setDeparting(true);
-    Haptics.selectionAsync().catch(() => {});
+    hapticSelect();
     try {
       await chooseWho(personId);
     } catch (_err) {
@@ -43,7 +43,7 @@ export default function WelcomeScreen() {
       <Screen scroll>
         <FadeIn>
           <LinearGradient
-            colors={[colors.blush, colors.lilacSoft, colors.bg]}
+            colors={[colors.gold, colors.peach]}
             start={{ x: 0.1, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={[styles.hero, compact && styles.heroCompact]}
@@ -64,7 +64,6 @@ export default function WelcomeScreen() {
 
         <View style={[styles.row, compact && styles.rowWrap]}>
           {Object.values(people).map((person, index) => {
-            const soft = person.id === 'elias' ? colors.lilacSoft : colors.blush;
             return (
               <FadeIn key={person.id} delay={50 + index * 60} style={compact ? styles.cardFull : styles.cardFlex}>
                 <PressableScale
@@ -72,11 +71,11 @@ export default function WelcomeScreen() {
                   disabled={departing}
                   accessibilityRole="button"
                   accessibilityLabel={`Sou ${person.name}`}
-                  style={[styles.card, { backgroundColor: soft, borderColor: person.color }]}
+                  style={[styles.card, { backgroundColor: person.color }]}
                   onPress={() => pick(person.id)}
                 >
                   <Avatar personId={person.id} size={60} />
-                  <Text style={[styles.name, { color: solidOf(person.color) }]}>{person.name}</Text>
+                  <Text style={styles.name}>{person.name}</Text>
                   <Text style={styles.hint}>Sou eu</Text>
                 </PressableScale>
               </FadeIn>
@@ -91,6 +90,10 @@ export default function WelcomeScreen() {
 const styles = StyleSheet.create({
   hero: {
     borderRadius: radius.xl,
+    borderWidth: 2,
+    borderColor: colors.line,
+    boxShadow: '6px 6px 0px #141210',
+    marginRight: 6,
     paddingTop: space.xxl,
     paddingBottom: space.xl,
     paddingHorizontal: space.xl,
@@ -104,8 +107,8 @@ const styles = StyleSheet.create({
     minHeight: 220,
   },
   brand: { ...type.display, marginTop: space.lg },
-  names: { ...type.titleSm, color: colors.roseDark, marginTop: space.xs, fontWeight: '600' },
-  sub: { ...type.body, color: colors.muted, marginTop: space.md, maxWidth: 320 },
+  names: { ...type.titleSm, color: colors.ink, marginTop: space.xs },
+  sub: { ...type.body, color: colors.ink, marginTop: space.md, maxWidth: 320 },
   ask: { ...type.section, marginTop: space.xxl },
   askHint: { ...type.meta, marginTop: space.xs, marginBottom: space.lg },
   row: { flexDirection: 'row', gap: space.md },
@@ -116,11 +119,13 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     paddingVertical: space.xl,
     alignItems: 'center',
-    borderWidth: 1.5,
+    borderWidth: 2,
+    borderColor: colors.line,
+    boxShadow: '4px 4px 0px #141210',
     minHeight: 176,
     justifyContent: 'center',
     flex: 1,
   },
   name: { ...type.titleSm, marginTop: space.md },
-  hint: { ...type.meta, marginTop: space.xs },
+  hint: { ...type.meta, color: colors.ink, marginTop: space.xs, fontWeight: '700' },
 });

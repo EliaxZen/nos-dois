@@ -10,7 +10,7 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#F8EFE8"
+      "backgroundColor": "#FFF4E0"
     },
     "ios": {
       "supportsTablet": true,
@@ -26,7 +26,7 @@
       "package": "com.eliaserica.nosdois",
       "versionCode": 5,
       "adaptiveIcon": {
-        "backgroundColor": "#F8EFE8",
+        "backgroundColor": "#FFF4E0",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -48,7 +48,7 @@
       [
         "expo-notifications",
         {
-          "color": "#D46A86",
+          "color": "#FF6B57",
           "defaultChannel": "agenda"
         }
       ],
@@ -61,7 +61,8 @@
       "expo-router",
       "expo-updates",
       "expo-system-ui",
-      "./plugins/withForceLightTheme.js"
+      "./plugins/withForceLightTheme.js",
+      "expo-font"
     ],
     "extra": {
       "router": {

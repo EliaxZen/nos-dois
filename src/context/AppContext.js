@@ -10,6 +10,7 @@ import {
 } from '../lib/notifications';
 import { createCoupleCode, normalizeCoupleCode } from '../lib/ids';
 import { DEFAULT_PREFS, mergePrefs } from '../lib/options';
+import { setHapticsEnabled } from '../lib/haptics';
 import { presenceLine, shouldAnnouncePing } from '../lib/presence';
 import { asArray, parseJson } from '../lib/safe';
 import { personName } from '../theme/people';
@@ -42,6 +43,10 @@ export function AppProvider({ children }) {
   const [synced, setSynced] = useState(cloudReady());
   const [city, setCity] = useState('São Paulo');
   const [prefs, setPrefs] = useState(DEFAULT_PREFS);
+
+  useEffect(() => {
+    setHapticsEnabled(prefs.haptics);
+  }, [prefs.haptics]);
   const [presence, setPresence] = useState({});
   const [bag, setBag] = useState(emptyBag());
   const lastNotifySig = useRef('');

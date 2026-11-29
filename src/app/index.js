@@ -37,7 +37,7 @@ const styles = StyleSheet.create({
     width: 220,
     height: 220,
     borderRadius: 110,
-    backgroundColor: 'rgba(212, 106, 134, 0.12)',
+    backgroundColor: 'rgba(255, 107, 87, 0.16)',
   },
   blobLilac: {
     position: 'absolute',
@@ -46,7 +46,7 @@ const styles = StyleSheet.create({
     width: 240,
     height: 240,
     borderRadius: 120,
-    backgroundColor: 'rgba(154, 123, 184, 0.12)',
+    backgroundColor: 'rgba(91, 124, 255, 0.12)',
   },
   title: { ...type.section, marginTop: space.lg, textAlign: 'center' },
   text: { ...type.bodyMuted, marginTop: space.xs, textAlign: 'center' },

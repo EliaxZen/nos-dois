@@ -1,7 +1,7 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
+import { hapticSelect } from '../lib/haptics';
 import { dayMeta, nextDays } from '../lib/dates';
 import { colors, radius, space, type } from '../theme';
 import { useLayout } from './layout';
@@ -33,7 +33,7 @@ export default function WeekStrip({ selected, onSelect, marks = [], weather = {}
             accessibilityState={{ selected: active }}
             accessibilityHint="Mostra os planos deste dia"
             onPress={() => {
-              Haptics.selectionAsync().catch(() => {});
+              hapticSelect();
               onSelect(day.iso);
             }}
             style={[
@@ -68,7 +68,7 @@ export default function WeekStrip({ selected, onSelect, marks = [], weather = {}
                 <Ionicons
                   name={sky.icon}
                   size={14}
-                  color={active ? colors.white : colors.teal}
+                  color={active ? colors.gold : colors.teal}
                   accessibilityElementsHidden
                   importantForAccessibility="no-hide-descendants"
                 />
@@ -94,8 +94,8 @@ const styles = StyleSheet.create({
     minHeight: 88,
     borderRadius: radius.lg,
     backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderWidth: 2,
+    borderColor: colors.line,
     alignItems: 'center',
     justifyContent: 'center',
     paddingTop: space.md,
@@ -108,12 +108,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  weekend: { backgroundColor: colors.soft, borderColor: colors.peach },
-  today: { borderColor: colors.rose, borderWidth: 1.5 },
-  // roseDark: texto branco 11px sobre rose dá 3.4:1 (falha AA); roseDark passa de 5.7:1
+  weekend: { backgroundColor: colors.peach },
+  today: { backgroundColor: colors.blush, borderWidth: 3 },
+  // tinta chapada + texto branco: contraste máximo, cara de etiqueta
   active: {
-    backgroundColor: colors.roseDark,
-    borderColor: colors.roseDark,
+    backgroundColor: colors.ink,
+    boxShadow: '3px 3px 0px #FF6B57',
   },
   dow: { ...type.caption, fontWeight: '700', textTransform: 'lowercase' },
   dowTiny: { fontSize: 11 },

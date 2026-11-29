@@ -35,7 +35,7 @@ export async function requestNotificationPermission() {
         // eslint-disable-next-line import/namespace -- export existe em runtime; o resolver do plugin não enxerga o re-export
         importance: Notifications.AndroidImportance.MAX,
         vibrationPattern: [0, 220, 120, 220, 120, 220],
-        lightColor: '#D46A86',
+        lightColor: '#FF6B57',
         enableLights: true,
         enableVibrate: true,
         bypassDnd: true,
@@ -113,7 +113,7 @@ function notifContent(title, body) {
     body,
     subtitle: 'Cantinho de vocês',
     sound: true,
-    color: '#D46A86',
+    color: '#FF6B57',
     priority: maxPriority,
     interruptionLevel: 'timeSensitive',
     sticky: false,

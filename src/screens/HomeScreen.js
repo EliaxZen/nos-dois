@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
+import { hapticSelect, hapticTap } from '../lib/haptics';
 import { useApp } from '../context/AppContext';
 import { formatLong, getWeekendISOs, todayISO, visibleItems } from '../lib/dates';
 import {
@@ -18,7 +18,7 @@ import { daysUntil, nextMilestone } from '../lib/coupleBag';
 import { freeTogetherDays } from '../lib/freeSlots';
 import { openEventForm, openInfo, openSettings, openTogether } from '../lib/navigate';
 import { seasonAccent } from '../lib/seasonTheme';
-import { colors, greeting, greetingAside, personName, radius, space, type } from '../theme';
+import { colors, greeting, greetingAside, personName, radius, shadow, space, type } from '../theme';
 import { QuoteLoader, WeatherLoader } from '../ui/CuteLoaders';
 import { Screen, useLayout } from '../ui/layout';
 import { FadeIn, ListEnter, PressableScale } from '../ui/motion';
@@ -130,7 +130,7 @@ export default function HomeScreen() {
     if (refreshing) return;
     setRefreshing(true);
     if (Platform.OS !== 'web') {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+      hapticTap();
     }
     clearExtrasCache();
     setSelected(todayISO());
@@ -173,7 +173,7 @@ export default function HomeScreen() {
   const aside = greetingAside();
   const softLine = pending.quote
     ? null
-    : (extras.quote && extras.quote.text && `“${extras.quote.text}”`) ||
+    : (extras.quote && extras.quote.text && `“${extras.quote.text.replace(/^[\s"“”']+|[\s"“”':;,]+$/g, '')}”`) ||
       (extras.todayBr && extras.todayBr.line) ||
       aside ||
       null;
@@ -228,7 +228,7 @@ export default function HomeScreen() {
         {/* 1) Hero — brand + greeting only */}
         <FadeIn>
           <LinearGradient
-            colors={[season.wash || colors.soft, colors.blush, colors.bg]}
+            colors={[colors.gold, season.wash || colors.peach]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={[styles.hero, compact && styles.heroCompact]}
@@ -269,16 +269,16 @@ export default function HomeScreen() {
                   accessibilityLabel="Informações"
                   accessibilityHint="Abre o guia do Nós Dois"
                   hitSlop={8}
-                  style={styles.iconBtn}
+                  style={[styles.iconBtn, { backgroundColor: colors.okSoft }]}
                   onPress={() => {
-                    Haptics.selectionAsync().catch(() => {});
+                    hapticSelect();
                     openInfo();
                   }}
                 >
                   <Ionicons
                     name="information-circle-outline"
                     size={20}
-                    color={colors.teal}
+                    color={colors.ink}
                     accessibilityElementsHidden
                     importantForAccessibility="no-hide-descendants"
                   />
@@ -288,16 +288,16 @@ export default function HomeScreen() {
                   accessibilityLabel="Cantinho mais"
                   accessibilityHint="Listas, datas e cápsulas"
                   hitSlop={8}
-                  style={styles.iconBtn}
+                  style={[styles.iconBtn, { backgroundColor: colors.blush }]}
                   onPress={() => {
-                    Haptics.selectionAsync().catch(() => {});
+                    hapticSelect();
                     openTogether();
                   }}
                 >
                   <Ionicons
                     name="sparkles-outline"
                     size={20}
-                    color={colors.roseDark}
+                    color={colors.ink}
                     accessibilityElementsHidden
                     importantForAccessibility="no-hide-descendants"
                   />
@@ -307,16 +307,16 @@ export default function HomeScreen() {
                   accessibilityLabel="Ajustes"
                   accessibilityHint="Abre código, lugar e lembretes"
                   hitSlop={8}
-                  style={styles.iconBtn}
+                  style={[styles.iconBtn, { backgroundColor: colors.lilacSoft }]}
                   onPress={() => {
-                    Haptics.selectionAsync().catch(() => {});
+                    hapticSelect();
                     openSettings();
                   }}
                 >
                   <Ionicons
                     name="settings-outline"
                     size={20}
-                    color={colors.lilac}
+                    color={colors.ink}
                     accessibilityElementsHidden
                     importantForAccessibility="no-hide-descendants"
                   />
@@ -540,7 +540,7 @@ export default function HomeScreen() {
             compact={webPhone ? false : compact}
             onPress={() => {
               if (Platform.OS !== 'web') {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                hapticTap();
               }
               openEventForm();
             }}
@@ -554,9 +554,13 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   hero: {
     borderRadius: radius.xl,
+    borderWidth: 2,
+    borderColor: colors.line,
+    ...shadow.raised,
     paddingVertical: space.xl,
     paddingHorizontal: space.xl,
     marginTop: space.sm,
+    marginRight: 6,
   },
   heroCompact: { paddingVertical: space.lg, paddingHorizontal: space.lg, borderRadius: radius.lg },
   heroTop: {
@@ -567,9 +571,9 @@ const styles = StyleSheet.create({
     paddingRight: 2,
     paddingBottom: space.xs,
   },
-  brand: { ...type.title },
-  greet: { ...type.label, color: colors.roseDark, marginTop: space.xs },
-  quote: { ...type.meta, marginTop: space.sm, color: colors.muted, flexShrink: 1 },
+  brand: { ...type.display },
+  greet: { ...type.label, color: colors.ink, marginTop: space.xs, fontWeight: '800' },
+  quote: { ...type.meta, marginTop: space.sm, color: colors.ink, flexShrink: 1 },
   quoteWait: { marginTop: space.sm, marginRight: -space.sm },
   heroRow: {
     marginTop: space.lg,
@@ -585,10 +589,11 @@ const styles = StyleSheet.create({
   iconBtn: {
     width: 44,
     height: 44,
-    borderRadius: 22,
+    borderRadius: radius.md,
     backgroundColor: colors.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    borderWidth: 2,
+    borderColor: colors.line,
+    ...shadow.card,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -596,10 +601,11 @@ const styles = StyleSheet.create({
   weekend: {
     backgroundColor: colors.card,
     borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    borderWidth: 2,
+    borderColor: colors.line,
+    ...shadow.card,
     padding: space.lg,
-    marginBottom: space.sm,
+    marginBottom: space.md,
   },
   weekendLead: { ...type.meta, marginBottom: space.md },
   dayBlock: { marginBottom: space.sm },
@@ -626,6 +632,8 @@ const styles = StyleSheet.create({
   voteRow: {
     backgroundColor: colors.blush,
     borderRadius: radius.lg,
+    borderWidth: 2,
+    borderColor: colors.line,
     padding: space.lg,
     marginTop: space.sm,
     marginBottom: space.sm,
@@ -635,14 +643,14 @@ const styles = StyleSheet.create({
   voteBtn: {
     backgroundColor: colors.card,
     borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.roseLine,
+    borderWidth: 2,
+    borderColor: colors.line,
     paddingHorizontal: space.lg,
     minHeight: 44,
     justifyContent: 'center',
   },
-  voteBtnOn: { backgroundColor: colors.roseDark, borderColor: colors.roseDark },
-  voteText: { ...type.chip, color: colors.roseDark, fontWeight: '700' },
+  voteBtnOn: { backgroundColor: colors.ink },
+  voteText: { ...type.chip, color: colors.ink, fontWeight: '800' },
   voteTextOn: { color: colors.white },
   matchBtn: { minHeight: 44, justifyContent: 'center' },
   matchLink: { ...type.label, color: colors.roseDark, textDecorationLine: 'underline' },

@@ -7,7 +7,7 @@ export const motion = {
   pressMs: 120,
   enterMs: 260,
   sheetMs: 300,
-  pressScale: 0.97,
+  pressScale: 0.99,
   /** Cards largos e rows: quase nada de squish */
   pressScaleSoft: 0.985,
   enterDistance: 8,

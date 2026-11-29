@@ -397,6 +397,16 @@ export default function SettingsScreen() {
         </ChipRow>
       </SettingBlock>
 
+      <SettingBlock icon="phone-portrait-outline" title="Toque" text="Vibração curta ao escolher e confirmar.">
+        <View style={styles.switchBlock}>
+          <NativeSwitchRow
+            label="Vibrar ao tocar"
+            value={prefs.haptics !== false}
+            onValueChange={(v) => patchPrefs({ haptics: v })}
+          />
+        </View>
+      </SettingBlock>
+
       <SettingBlock icon="notifications-outline" title="Lembrete padrão" text={`Aviso às ${prefs.notifyHour}. Vale para planos novos.`}>
         <View style={styles.switchBlock}>
           <NativeSwitchRow
@@ -490,29 +500,32 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     backgroundColor: colors.card,
     borderRadius: radius.pill,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    borderWidth: 2,
+    borderColor: colors.line,
     paddingVertical: space.xs,
     paddingLeft: space.xs,
     paddingRight: space.lg,
   },
   whoText: { ...type.label, flexShrink: 1, minWidth: 0 },
   groupLabel: {
-    ...type.label,
-    color: colors.muted,
+    ...type.caption,
+    color: colors.ink,
+    textTransform: 'uppercase',
     marginTop: space.xxl,
     marginBottom: space.sm,
     marginLeft: space.xs,
   },
   groupGap: { marginTop: space.md },
   codeBox: {
-    backgroundColor: colors.teal,
+    backgroundColor: colors.ink,
     borderRadius: radius.xl,
+    boxShadow: '6px 6px 0px #FF6B57',
+    marginRight: 6,
     paddingVertical: space.xl,
     paddingHorizontal: space.lg,
     alignItems: 'center',
   },
-  code: { ...type.code, color: colors.white, textAlign: 'center' },
+  code: { ...type.code, color: colors.gold, textAlign: 'center' },
   codeCompact: { fontSize: 30, lineHeight: 36, letterSpacing: 2 },
   codeHint: { ...type.meta, marginTop: space.sm, color: colors.okSoft, textAlign: 'center' },
   presenceHint: { ...type.meta, marginTop: space.xs, color: colors.peach, fontWeight: '600', textAlign: 'center' },

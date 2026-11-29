@@ -1,34 +1,35 @@
 ---
 name: Nós Dois
-description: Agenda íntima do casal — warm cream, rose e lilac
+description: Agenda íntima do casal — neo-brutalista pop: papel creme, tinta preta, coral, cobalto e amarelo
 colors:
-  bg: "#F8F1EA"
-  card: "#FFFCFA"
-  soft: "#FFF7F2"
-  peach: "#F6E2D6"
-  mist: "#F3E6F0"
-  blush: "#FBE8EE"
-  lilacSoft: "#EEE4F5"
-  alertSoft: "#F8E4E6"
-  okSoft: "#E7F0EE"
-  warnSoft: "#FFF4D6"
-  warnInk: "#7A5B14"
-  roseLine: "#E8B8C4"
-  ink: "#2F2723"
-  muted: "#6B5A54"
-  border: "#EBDCD2"
-  rose: "#D46A86"
-  roseDark: "#A9445F"
-  lilac: "#9A7BB8"
-  lilacDark: "#76589A"
-  teal: "#3D6B66"
-  gold: "#D4A05A"
-  goldDark: "#86601F"
+  bg: "#FFF4E0"
+  card: "#FFFFFF"
+  soft: "#FFF9EE"
+  peach: "#FFE2B8"
+  mist: "#E4E9FF"
+  blush: "#FFE0D9"
+  lilacSoft: "#E1E7FF"
+  alertSoft: "#FFD9D2"
+  okSoft: "#D3F2E8"
+  warnSoft: "#FFEFB0"
+  warnInk: "#6B4A00"
+  roseLine: "#FFAE9F"
+  ink: "#141210"
+  line: "#141210"
+  muted: "#57514A"
+  border: "#141210"
+  rose: "#FF6B57"
+  roseDark: "#C2341F"
+  lilac: "#5B7CFF"
+  lilacDark: "#2F49C9"
+  teal: "#11806A"
+  gold: "#FFC83D"
+  goldDark: "#7A5200"
   white: "#FFFFFF"
-  danger: "#B42318"
-  splash: "#F8EFE8"
+  danger: "#C21F1F"
+  splash: "#FFF4E0"
 typography:
-  family: "System / Segoe UI (web) / sans-serif (Android)"
+  family: "Bricolage Grotesque 800/700 (display, title, section, code) + System para texto"
   display: { size: 36, weight: 700, tracking: -0.7 }
   title: { size: 28, weight: 700, tracking: -0.4 }
   titleSm: { size: 22, weight: 700 }
@@ -43,11 +44,11 @@ typography:
   code: { size: 34, weight: 700, tracking: 4, tabular: true }
   source: "src/theme/ → type"
 rounded:
-  field: "12px"
-  button: "16px"
+  field: "8px"
+  button: "12px"
   chip: "999px"
-  card: "20px"
-  hero: "28px"
+  card: "14px"
+  hero: "20px"
   avatar: "999px"
   fab: "999px"
 spacing:
@@ -84,7 +85,7 @@ components:
 
 ## Overview
 
-Visual language íntima e warm: fundo creme, tipografia de sistema, acentos rose (Érica) e lilac (Elias). Superfícies em cards suaves com sombra lilac; ações primárias em rose. Fonte da verdade dos tokens: `src/theme/` (`colors`, `typography`, `spacing`, `shadows`, `motion`, `people`).
+Visual neo-brutalista pop: fundo papel creme, títulos em Bricolage Grotesque, coral (Érica), cobalto (Elias) e amarelo (nós dois). Superfícies com borda tinta de 2px e sombra dura deslocada; ações primárias coral com texto tinta; ao tocar, o bloco afunda até a sombra. Fonte da verdade dos tokens: `src/theme/` (`colors`, `typography`, `spacing`, `shadows`, `motion`, `people`).
 
 ## Colors
 
@@ -107,7 +108,7 @@ Mobile-first, portrait. Safe areas; cards empilhados; week strip e calendário c
 ## Elevation & Depth
 
 - Sombras em `boxShadow` (nativo + web), três níveis: `shadow.card`, `shadow.raised` (diálogo), `shadow.fab`
-- Preferir elevação leve + borda `border` em vez de multi-layer glow
+- Sombra dura sem blur (`3px 3px 0 #141210`) + borda `line` 2px; nunca glow ou sombra difusa
 
 ## Shapes
 
