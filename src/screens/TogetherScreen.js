@@ -293,7 +293,7 @@ export default function TogetherScreen() {
 
       <Section
         icon="wine-outline"
-        title={`Date night · meta ${bag.dateNight?.perWeek || 1}x/semana`}
+        title={`Encontro a dois · meta ${bag.dateNight?.perWeek || 1}x/semana`}
         text="Quantos programas juntos por semana?"
       >
         <ChipRow>

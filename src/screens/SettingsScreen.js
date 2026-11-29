@@ -508,9 +508,8 @@ const styles = StyleSheet.create({
   },
   whoText: { ...type.label, flexShrink: 1, minWidth: 0 },
   groupLabel: {
-    ...type.caption,
-    color: colors.ink,
-    textTransform: 'uppercase',
+    ...type.label,
+    color: colors.muted,
     marginTop: space.xxl,
     marginBottom: space.sm,
     marginLeft: space.xs,

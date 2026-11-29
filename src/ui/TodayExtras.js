@@ -9,7 +9,7 @@ import { PressableScale } from './motion';
 /**
  * Um só momento visual sob o dia — cada fatia com loading próprio.
  */
-export default function TodayExtras({ extras, selected, isToday, onUseIdea, skyLine, pending }) {
+export default function TodayExtras({ extras, selected, isToday, onUseIdea, skyLine, pending, hideIdea }) {
   const wait = pending || {};
   const sun = extras && extras.sun;
   const selectedSun = extras && extras.forecast && extras.forecast.days ? extras.forecast.days[selected] : null;
@@ -32,7 +32,8 @@ export default function TodayExtras({ extras, selected, isToday, onUseIdea, skyL
 
   const hasAlert = !wait.alert && !!(extras && extras.alert);
   const hasBridge = !wait.bridge && !!(extras && extras.longWeekend);
-  const hasIdea = !wait.idea && !!(extras && extras.dateIdea);
+  // hideIdea: o empty state da Home já oferece esta ideia — evita dois "Combinar" com ideias diferentes
+  const hasIdea = !hideIdea && !wait.idea && !!(extras && extras.dateIdea);
   const showMetaLine = !wait.meta && !!metaLine;
 
   const anything =
@@ -154,7 +155,7 @@ const styles = StyleSheet.create({
     gap: space.md,
   },
   ideaBody: { flex: 1, minWidth: 0, gap: 2 },
-  ideaKicker: { ...type.caption, color: colors.ink, textTransform: 'uppercase' },
+  ideaKicker: { ...type.caption, color: colors.ink },
   ideaTitle: { ...type.section, color: colors.ink },
   ideaWhy: { ...type.meta, color: colors.ink },
   ideaMeta: { ...type.caption, color: colors.ink, marginTop: space.xs },

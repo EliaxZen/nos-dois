@@ -494,9 +494,8 @@ const styles = StyleSheet.create({
   settingTitle: { ...type.section, flexShrink: 1 },
   settingText: { ...type.meta, marginTop: 2, flexShrink: 1 },
   groupTitle: {
-    ...type.caption,
-    color: colors.ink,
-    textTransform: 'uppercase',
+    ...type.label,
+    color: colors.muted,
     marginBottom: space.sm,
     marginLeft: space.xs,
   },

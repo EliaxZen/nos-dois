@@ -142,7 +142,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   iconBadgeDanger: { backgroundColor: colors.alertSoft },
-  eyebrow: { ...type.caption, color: colors.roseDark, textTransform: 'uppercase', marginBottom: space.xs },
+  eyebrow: { ...type.caption, color: colors.roseDark, marginBottom: space.xs },
   title: { ...type.titleSm, color: colors.ink },
   message: { ...type.bodyMuted, marginTop: space.sm },
   actions: { marginTop: space.xl, gap: space.sm },

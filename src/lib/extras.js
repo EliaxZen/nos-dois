@@ -541,7 +541,9 @@ const FALLBACK_QUOTES = [
 ];
 
 function pickSafeQuote(quote) {
-  if (quote && quote.text && String(quote.text).length <= 180) return quote;
+  // a API manda frases em inglês; o app é PT-BR, então inglês cai no fallback
+  const looksEnglish = quote && /\b(the|and|is|of|you|your|love|with)\b/i.test(String(quote.text || ''));
+  if (quote && quote.text && !looksEnglish && String(quote.text).length <= 180) return quote;
   return FALLBACK_QUOTES[new Date().getDate() % FALLBACK_QUOTES.length];
 }
 

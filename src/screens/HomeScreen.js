@@ -135,10 +135,7 @@ export default function HomeScreen() {
     clearExtrasCache();
     setSelected(todayISO());
     try {
-      await Promise.all([
-        resyncNow().catch(() => {}),
-        reloadExtras(),
-      ]);
+      await Promise.all([resyncNow().catch(() => {}), reloadExtras()]);
     } finally {
       setRefreshing(false);
     }
@@ -184,9 +181,7 @@ export default function HomeScreen() {
     until === 0 ? 'É hoje' : until === 1 ? 'Falta 1 dia' : until > 0 ? `Faltam ${until} dias` : 'Data nossa';
   // items já expande repetições (semanal, fins de semana) — events cru marcava dia ocupado como livre.
   const freeDays = useMemo(() => freeTogetherDays(items, todayISO(), 7).slice(0, 3), [items]);
-  const weekGlance = items
-    .filter((item) => item && item.date >= todayISO())
-    .slice(0, 3);
+  const weekGlance = items.filter((item) => item && item.date >= todayISO()).slice(0, 3);
   const ideaTitle = extras.dateIdea && extras.dateIdea.title;
   const ideaVote = ideaTitle && bag && bag.ideaVotes && bag.ideaVotes[ideaTitle];
 
@@ -206,6 +201,47 @@ export default function HomeScreen() {
   if (!who || !coupleCode) return null;
 
   const agendaEmpty = items.length === 0;
+  // Hoje sem planos: o empty state usa a ideia do dia (mesma da votação), não uma segunda ideia
+  const todayIdea = selected === todayISO() && ideaTitle;
+  const ideaInEmpty = !!todayIdea && !selectedItems.length;
+  const shownIdea = ideaInEmpty
+    ? { icon: 'bulb-outline', label: todayIdea.toLowerCase(), title: todayIdea }
+    : emptyIdea;
+  const voteRow =
+    ideaTitle && selected === todayISO() ? (
+      <View style={styles.voteRow}>
+        <Text style={styles.voteTitle}>Curtiu a ideia de hoje?</Text>
+        <View style={styles.heroActions}>
+          {[
+            ['like', 'Curtir'],
+            ['pass', 'Passar'],
+          ].map(([choice, label]) => {
+            const on = !!ideaVote && ideaVote[who] === choice;
+            return (
+              <PressableScale
+                key={choice}
+                style={[styles.voteBtn, on && styles.voteBtnOn]}
+                accessibilityLabel={`${label} a ideia ${ideaTitle}`}
+                accessibilityState={{ selected: on }}
+                onPress={() => voteIdea(choice)}
+              >
+                <Text style={[styles.voteText, on && styles.voteTextOn]}>{label}</Text>
+              </PressableScale>
+            );
+          })}
+        </View>
+        {ideaVote && ideaVote.elias === 'like' && ideaVote.erica === 'like' ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityHint="Abre o formulário com a ideia"
+            onPress={() => openEventForm({ ideaTitle, ideaDate: selected })}
+            style={styles.matchBtn}
+          >
+            <Text style={styles.matchLink}>Os dois curtiram! {tapVerb} aqui pra combinar.</Text>
+          </Pressable>
+        ) : null}
+      </View>
+    ) : null;
 
   return (
     <Screen>
@@ -260,10 +296,7 @@ export default function HomeScreen() {
             </View>
             <View style={[styles.heroRow, compact && styles.heroRowStack]}>
               <StatusPill synced={synced} code={coupleCode} presenceLabel={presenceLabel} />
-              <View
-                style={[styles.heroActions, compact && styles.heroActionsStart]}
-                accessibilityRole="toolbar"
-              >
+              <View style={[styles.heroActions, compact && styles.heroActionsStart]} accessibilityRole="toolbar">
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Informações"
@@ -343,66 +376,40 @@ export default function HomeScreen() {
           {agendaEmpty ? (
             <EmptyState
               tone="agenda"
-              icon={emptyIdea.icon}
+              icon={shownIdea.icon}
               title="Ainda sem planos"
-              text={`Que tal ${emptyIdea.label}? Quando um combina, o outro vê em segundos.`}
-              actionLabel={`Combinar: ${emptyIdea.title}`}
-              onAction={() => openEventForm({ ideaTitle: emptyIdea.title, ideaDate: selected })}
+              text={`Que tal ${shownIdea.label}? Quando um combina, o outro vê em segundos.`}
+              actionLabel={`Combinar: ${shownIdea.title}`}
+              onAction={() => openEventForm({ ideaTitle: shownIdea.title, ideaDate: selected })}
             />
           ) : selectedItems.length ? (
             <View accessibilityRole="list">
               {selectedItems.map((item, index) => (
                 <ListEnter key={item.occurrenceKey} index={index}>
-                  <EventCard item={item} onPress={() => { markEventSeen(item.id).catch(() => {}); openEventForm({ eventId: item.id }); }} />
+                  <EventCard
+                    item={item}
+                    onPress={() => {
+                      markEventSeen(item.id).catch(() => {});
+                      openEventForm({ eventId: item.id });
+                    }}
+                  />
                 </ListEnter>
               ))}
             </View>
           ) : (
             <EmptyState
-              icon={emptyIdea.icon}
+              icon={shownIdea.icon}
               title="Dia livre"
-              text={`Nada neste dia. Que tal ${emptyIdea.label}?`}
-              actionLabel={`Combinar: ${emptyIdea.title}`}
-              onAction={() => openEventForm({ ideaTitle: emptyIdea.title, ideaDate: selected })}
+              text={`Nada neste dia. Que tal ${shownIdea.label}?`}
+              actionLabel={`Combinar: ${shownIdea.title}`}
+              onAction={() => openEventForm({ ideaTitle: shownIdea.title, ideaDate: selected })}
             />
           )}
 
-          {ideaTitle && selected === todayISO() ? (
-            <View style={styles.voteRow}>
-              <Text style={styles.voteTitle}>Curtiu a ideia de hoje?</Text>
-              <View style={styles.heroActions}>
-                {[
-                  ['like', 'curtir'],
-                  ['pass', 'passar'],
-                ].map(([choice, label]) => {
-                  const on = !!ideaVote && ideaVote[who] === choice;
-                  return (
-                    <PressableScale
-                      key={choice}
-                      style={[styles.voteBtn, on && styles.voteBtnOn]}
-                      accessibilityLabel={`${label} a ideia ${ideaTitle}`}
-                      accessibilityState={{ selected: on }}
-                      onPress={() => voteIdea(choice)}
-                    >
-                      <Text style={[styles.voteText, on && styles.voteTextOn]}>{label}</Text>
-                    </PressableScale>
-                  );
-                })}
-              </View>
-              {ideaVote && ideaVote.elias === 'like' && ideaVote.erica === 'like' ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityHint="Abre o formulário com a ideia"
-                  onPress={() => openEventForm({ ideaTitle, ideaDate: selected })}
-                  style={styles.matchBtn}
-                >
-                  <Text style={styles.matchLink}>Os dois curtiram! {tapVerb} aqui pra combinar.</Text>
-                </Pressable>
-              ) : null}
-            </View>
-          ) : null}
+          {ideaInEmpty ? voteRow : null}
 
           <TodayExtras
+            hideIdea={ideaInEmpty}
             extras={extras}
             selected={selected}
             isToday={selected === todayISO()}
@@ -410,6 +417,7 @@ export default function HomeScreen() {
             pending={pending}
             onUseIdea={(title) => openEventForm({ ideaTitle: title, ideaDate: selected })}
           />
+          {!ideaInEmpty ? voteRow : null}
         </FadeIn>
 
         {/* 4) Num olhar — contagem, semana e dias livres numa lista só */}
@@ -490,7 +498,13 @@ export default function HomeScreen() {
                     ) : dayItems.length ? (
                       dayItems.map((item, index) => (
                         <ListEnter key={item.occurrenceKey} index={index}>
-                          <EventCard item={item} onPress={() => { markEventSeen(item.id).catch(() => {}); openEventForm({ eventId: item.id }); }} />
+                          <EventCard
+                            item={item}
+                            onPress={() => {
+                              markEventSeen(item.id).catch(() => {});
+                              openEventForm({ eventId: item.id });
+                            }}
+                          />
                         </ListEnter>
                       ))
                     ) : isOpen ? (
@@ -514,14 +528,22 @@ export default function HomeScreen() {
                   <Text style={styles.dayLabel}>{formatLong(iso)}</Text>
                   {dayItems.map((item, index) => (
                     <ListEnter key={item.occurrenceKey} index={index}>
-                      <EventCard item={item} onPress={() => { markEventSeen(item.id).catch(() => {}); openEventForm({ eventId: item.id }); }} />
+                      <EventCard
+                        item={item}
+                        onPress={() => {
+                          markEventSeen(item.id).catch(() => {});
+                          openEventForm({ eventId: item.id });
+                        }}
+                      />
                     </ListEnter>
                   ))}
                 </View>
               );
             })}
             {laterHidden > 0 ? (
-              <Text style={styles.moreLater}>+ {laterHidden} dia{laterHidden > 1 ? 's' : ''} além</Text>
+              <Text style={styles.moreLater}>
+                + {laterHidden} dia{laterHidden > 1 ? 's' : ''} além
+              </Text>
             ) : null}
           </>
         ) : null}
@@ -530,10 +552,7 @@ export default function HomeScreen() {
       {/* Sem FAB quando o empty já traz o CTA — evita 3 “Combinar” na mesma tela */}
       {!agendaEmpty ? (
         <View
-          style={[
-            styles.fabWrap,
-            { right: webPhone ? 20 : tiny ? 10 : 14, bottom: bottomSafe + 10 },
-          ]}
+          style={[styles.fabWrap, { right: webPhone ? 20 : tiny ? 10 : 14, bottom: bottomSafe + 10 }]}
           pointerEvents="box-none"
         >
           <Fab
