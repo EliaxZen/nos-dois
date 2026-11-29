@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { emptyBag, markRemovedListItems, mergeBag } from './coupleBag';
-import { decryptState, deriveKey, encryptState } from './cryptoSync';
-import { coupleDocId, coupleKeyId, createCoupleCode, uid } from './ids';
+import { decryptBytes, decryptState, deriveKey, encryptBytes, encryptState } from './cryptoSync';
+import { coupleDocId, coupleKeyId, createCoupleCode, photoDocId, uid } from './ids';
 import { asArray, asObject, fetchJson, parseJson, runSafe } from './safe';
 
 const NAMESPACE = 'nosdois-eliaserica-agenda';
@@ -335,6 +335,36 @@ export async function resyncCouple(code) {
   return pull(code);
 }
 
+const JSON_HEADERS = { Accept: 'application/json', 'Content-Type': 'application/json' };
+
+/** Sobe 1 pedaço (≤ ~40KB crus) de foto como doc próprio e cifrado, fora do doc do casal. Lança se falhar. */
+export async function putPhotoChunk(code, photoId, index, bytes) {
+  if (!coupleDocId(code)) throw new Error('Sem código do casal.');
+  const body = JSON.stringify(encryptBytes(await deriveKey(coupleKeyId(code)), bytes));
+  await fetchJson(`${BASE}/${photoDocId(code, photoId, index)}`, {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body,
+    timeoutMs: 20000,
+    empty: '',
+    asText: true,
+  });
+}
+
+/** Baixa e decifra 1 pedaço. null = ainda não existe na nuvem; lança se não decifrar. */
+export async function getPhotoChunk(code, photoId, index) {
+  if (!coupleDocId(code)) return null;
+  const text = await fetchJson(`${BASE}/${photoDocId(code, photoId, index)}`, {
+    headers: JSON_HEADERS,
+    timeoutMs: 20000,
+    empty: '',
+    asText: true,
+  });
+  const env = text ? parseJson(text, null) : null;
+  if (!env || typeof env.enc !== 'string') return null;
+  return decryptBytes(await deriveKey(coupleKeyId(code)), env);
+}
+
 export async function copyCouple(fromCode, toCode) {
   if (!coupleDocId(fromCode) || !coupleDocId(toCode)) {
     throw new Error('Código inválido.');
@@ -351,6 +381,17 @@ export async function copyCouple(fromCode, toCode) {
   };
   await updateLocal(toCode, () => next);
   await post(toCode, next);
+  // as fotos moram em docs derivados do código: sem copiar, o outro celular perderia todas após a troca
+  for (const ph of asArray(next.bag.photos)) {
+    for (let i = 0; i < (ph.n || 1); i += 1) {
+      try {
+        const chunk = await getPhotoChunk(fromCode, ph.id, i);
+        if (chunk) await putPhotoChunk(toCode, ph.id, i, chunk);
+      } catch (_error) {
+        // melhor esforço: o celular que tem a foto no cache ainda a reenvia
+      }
+    }
+  }
   return next;
 }
 

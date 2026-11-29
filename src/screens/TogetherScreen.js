@@ -28,7 +28,7 @@ function Section({ icon = 'heart-outline', title, text, children }) {
 }
 
 export default function TogetherScreen() {
-  const { who, events, bag, updateBag, upsertEvent } = useApp();
+  const { who, events, bag, updateBag, upsertEvent, coupleCode } = useApp();
   const today = todayISO();
   const [listName, setListName] = useState('');
   const [itemDraft, setItemDraft] = useState('');
@@ -451,7 +451,7 @@ export default function TogetherScreen() {
         title="Nossas memórias"
         text="Tudo que vocês já viveram, do mais recente pro mais antigo."
       >
-        <MemoriesTimeline events={events} today={today} />
+        <MemoriesTimeline events={events} today={today} code={coupleCode} who={who} bag={bag} updateBag={updateBag} />
       </Section>
 
       <Section icon="color-palette-outline" title="Tema da estação" text={`Agora: ${season.label}`}>
