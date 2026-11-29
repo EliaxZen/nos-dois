@@ -16,6 +16,7 @@ import SoftDialogHost from '../ui/SoftDialogHost';
 import { installWebChrome } from '../ui/webChrome';
 import { startOtaUpdateChecks } from '../lib/otaUpdate';
 import QuickActionsHost from '../lib/quickActions';
+import '../lib/geofence'; // LE-14: define a tarefa de geofence no topo do app (exigência do TaskManager)
 
 try {
   installWebChrome();

@@ -13,6 +13,7 @@ export const DEFAULT_PREFS = {
   lon: null,
   placeSource: '',
   haptics: true,
+  geoReminders: false,
 };
 
 export const REPEAT_OPTIONS = [

@@ -282,6 +282,17 @@ export async function handlePlanAction(response) {
   return 'snooze';
 }
 
+/** Aviso imediato sem pedir permissão (usado em segundo plano, ex.: geofence). */
+export async function fireLocalNotice(title, body) {
+  if (Platform.OS === 'web') return false;
+  try {
+    await Notifications.scheduleNotificationAsync({ content: notifContent(title, body), trigger: null });
+    return true;
+  } catch (_error) {
+    return false;
+  }
+}
+
 export async function firePartnerPing(fromName) {
   if (Platform.OS === 'web') return false;
   const ok = await requestNotificationPermission();

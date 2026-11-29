@@ -90,6 +90,32 @@ export async function lookupCep(cep) {
   };
 }
 
+/** Endereço/lugar digitado → coordenadas do LUGAR (Nominatim). Null se não achar. */
+export async function geocodePlace(text) {
+  const q = String(text || '').trim();
+  if (q.length < 3) return null;
+  const data = await runSafeAsync(
+    () =>
+      fetchJson(
+        `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&limit=1&countrycodes=br&accept-language=pt-BR`,
+        { timeoutMs: 8000, empty: [], headers: { Accept: 'application/json', 'User-Agent': 'NosDois/1.0' } }
+      ),
+    []
+  );
+  const first = asObject(asArray(data)[0]);
+  const lat = asCoord(first.lat);
+  const lon = asCoord(first.lon);
+  if (lat == null || lon == null) return null;
+  return {
+    lat,
+    lon,
+    label: String(first.display_name || q)
+      .split(',')
+      .slice(0, 2)
+      .join(','),
+  };
+}
+
 async function webGeo() {
   if (typeof navigator === 'undefined' || !navigator.geolocation) return null;
   return new Promise((resolve) => {

@@ -9,6 +9,7 @@ import {
   requestNotificationPermission,
   syncNotifications,
 } from '../lib/notifications';
+import { syncGeofences } from '../lib/geofence';
 import { createCoupleCode, isStrongCode, normalizeCoupleCode } from '../lib/ids';
 import { DEFAULT_PREFS, mergePrefs } from '../lib/options';
 import { setHapticsEnabled } from '../lib/haptics';
@@ -69,6 +70,17 @@ export function AppProvider({ children }) {
   useEffect(() => {
     eventsRef.current = events;
   }, [events]);
+
+  // LE-14: regiões do lembrete por lugar seguem os planos (e somem ao desligar). Plano privado do outro fica fora.
+  const geoOn = !!prefs.geoReminders;
+  const [geoTick, setGeoTick] = useState(0); // sobe ao voltar pro app: reescolhe as regiões do dia
+  useEffect(() => {
+    if (!ready) return;
+    syncGeofences(
+      events.filter((item) => item && (!item.privateDraft || item.createdBy === who)),
+      geoOn && !!coupleCode
+    ).catch(() => {});
+  }, [ready, events, who, coupleCode, geoOn, geoTick]);
 
   const profilePayload = (nextWho, nextCode, nextCity, nextPrefs) => ({
     who: nextWho,
@@ -205,6 +217,7 @@ export function AppProvider({ children }) {
       if (!alive || AppState.currentState !== 'active') return;
       // Reagenda a janela dos próximos lembretes (iOS ~64 pending).
       syncNotifications(eventsRef.current).catch(() => {});
+      setGeoTick((n) => n + 1);
     };
     beat();
     refillReminders();
