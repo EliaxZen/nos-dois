@@ -52,7 +52,11 @@ export function softAlert(title, message) {
   });
 }
 
-export function softConfirm(title, message, { confirmLabel = 'Confirmar', cancelLabel = 'Deixa pra lá', destructive = false } = {}) {
+export function softConfirm(
+  title,
+  message,
+  { confirmLabel = 'Confirmar', cancelLabel = 'Deixa pra lá', destructive = false } = {}
+) {
   return softDialog({
     title,
     message,

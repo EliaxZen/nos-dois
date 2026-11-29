@@ -99,8 +99,33 @@ function asCoord(value) {
 }
 
 const UF_CODES = [
-  'AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG',
-  'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO',
+  'AC',
+  'AL',
+  'AP',
+  'AM',
+  'BA',
+  'CE',
+  'DF',
+  'ES',
+  'GO',
+  'MA',
+  'MT',
+  'MS',
+  'MG',
+  'PA',
+  'PB',
+  'PR',
+  'PE',
+  'PI',
+  'RJ',
+  'RN',
+  'RS',
+  'RO',
+  'RR',
+  'SC',
+  'SP',
+  'SE',
+  'TO',
 ];
 
 function normalizeUf(value) {
@@ -131,7 +156,9 @@ function isCoastal(name) {
 }
 
 function minusMinutes(hhmm, minutes) {
-  const parts = String(hhmm || '').split(':').map(Number);
+  const parts = String(hhmm || '')
+    .split(':')
+    .map(Number);
   if (parts.length < 2 || !Number.isFinite(parts[0])) return '';
   const total = parts[0] * 60 + parts[1] - minutes;
   const safe = ((total % (24 * 60)) + 24 * 60) % (24 * 60);
@@ -259,10 +286,10 @@ async function fetchHolidays(year) {
 }
 
 async function fetchTodayBr() {
-  const data = await fetchJson(
-    'https://whathappen.today/api/today?tz=America/Sao_Paulo&country=BR',
-    { timeoutMs: 8000, empty: {} }
-  );
+  const data = await fetchJson('https://whathappen.today/api/today?tz=America/Sao_Paulo&country=BR', {
+    timeoutMs: 8000,
+    empty: {},
+  });
   const json = asObject(data);
   if (!json.date) return null;
   const country = asObject(json.country);
@@ -558,7 +585,10 @@ export async function loadExtrasProgressive(cityName, prefs, onPart) {
     (async () => {
       const waves = await runSafeAsync(() => fetchWaves(place), null);
       const airForIdea = settled.air;
-      const raining = !!(todayWeather && (todayWeather.kind === 'rain' || todayWeather.kind === 'storm' || (todayWeather.rainChance || 0) >= 60));
+      const raining = !!(
+        todayWeather &&
+        (todayWeather.kind === 'rain' || todayWeather.kind === 'storm' || (todayWeather.rainChance || 0) >= 60)
+      );
       const indoorOnly = raining || !!(airForIdea && airForIdea.okForPark === false);
       const picked = pickIdea(iso, { indoorOnly });
       const dateIdea = { title: picked.title, why: picked.why };

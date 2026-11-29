@@ -37,14 +37,7 @@ export default function TodayExtras({ extras, selected, isToday, onUseIdea, skyL
   const showMetaLine = !wait.meta && !!metaLine;
 
   const anything =
-    wait.alert ||
-    wait.bridge ||
-    wait.meta ||
-    wait.idea ||
-    hasAlert ||
-    hasBridge ||
-    hasIdea ||
-    showMetaLine;
+    wait.alert || wait.bridge || wait.meta || wait.idea || hasAlert || hasBridge || hasIdea || showMetaLine;
 
   if (!anything) return null;
 
@@ -52,11 +45,7 @@ export default function TodayExtras({ extras, selected, isToday, onUseIdea, skyL
     <View style={styles.wrap}>
       {wait.alert ? <AlertLoader /> : null}
       {hasAlert ? (
-        <View
-          style={[styles.row, styles.alert]}
-          accessibilityRole="alert"
-          accessibilityLiveRegion="polite"
-        >
+        <View style={[styles.row, styles.alert]} accessibilityRole="alert" accessibilityLiveRegion="polite">
           <Ionicons name="thunderstorm-outline" size={16} color={colors.roseDark} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={styles.alertTitle} numberOfLines={2}>

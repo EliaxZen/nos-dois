@@ -187,9 +187,15 @@ export default function EventFormScreen() {
       await upsertEvent({
         ...form,
         title: String(form.title).trim().slice(0, TITLE_MAX),
-        notes: String(form.notes || '').trim().slice(0, NOTES_MAX),
-        comment: String(form.comment || '').trim().slice(0, 160),
-        photoLink: String(form.photoLink || '').trim().slice(0, 300),
+        notes: String(form.notes || '')
+          .trim()
+          .slice(0, NOTES_MAX),
+        comment: String(form.comment || '')
+          .trim()
+          .slice(0, 160),
+        photoLink: String(form.photoLink || '')
+          .trim()
+          .slice(0, 300),
         privateDraft: !!form.privateDraft,
         time: String(form.time || '').trim(),
         createdBy: existing?.createdBy || who,
@@ -250,11 +256,7 @@ export default function EventFormScreen() {
             Esse plano pode ter sido apagado no outro celular, ou a agenda ainda não sincronizou.
           </Text>
           <Button label="Voltar à agenda" icon="arrow-back" onPress={leaveForm} />
-          <Button
-            label="Combinar um plano novo"
-            variant="outline"
-            onPress={() => router.replace('/event-form')}
-          />
+          <Button label="Combinar um plano novo" variant="outline" onPress={() => router.replace('/event-form')} />
         </FadeIn>
       </Screen>
     );
@@ -387,9 +389,24 @@ export default function EventFormScreen() {
 
         <Text style={styles.fieldHint}>Pra quem</Text>
         <ChipRow>
-          <Chip label="Nós dois" active={form.forWho === 'ambos'} onPress={() => set('forWho', 'ambos')} color={colors.gold} />
-          <Chip label="Elias" active={form.forWho === 'elias'} onPress={() => set('forWho', 'elias')} color={colors.lilac} />
-          <Chip label="Érica" active={form.forWho === 'erica'} onPress={() => set('forWho', 'erica')} color={colors.rose} />
+          <Chip
+            label="Nós dois"
+            active={form.forWho === 'ambos'}
+            onPress={() => set('forWho', 'ambos')}
+            color={colors.gold}
+          />
+          <Chip
+            label="Elias"
+            active={form.forWho === 'elias'}
+            onPress={() => set('forWho', 'elias')}
+            color={colors.lilac}
+          />
+          <Chip
+            label="Érica"
+            active={form.forWho === 'erica'}
+            onPress={() => set('forWho', 'erica')}
+            color={colors.rose}
+          />
         </ChipRow>
 
         <Text style={styles.fieldHint}>Lembrete</Text>
@@ -404,11 +421,7 @@ export default function EventFormScreen() {
             value={!!form.notifyDayBefore}
             onValueChange={(v) => set('notifyDayBefore', v)}
           />
-          <NativeSwitchRow
-            label="No dia"
-            value={!!form.notifyOnDay}
-            onValueChange={(v) => set('notifyOnDay', v)}
-          />
+          <NativeSwitchRow label="No dia" value={!!form.notifyOnDay} onValueChange={(v) => set('notifyOnDay', v)} />
           <NativeSwitchRow
             label="No horário"
             value={!!form.notifyAtTime}
@@ -482,8 +495,7 @@ export default function EventFormScreen() {
 
         {existing && bag && bag.eventReads && bag.eventReads[existing.id] ? (
           <Text style={styles.help}>
-            Visto: Elias{' '}
-            {bag.eventReads[existing.id].elias ? '· sim' : '· ainda não'} · Érica{' '}
+            Visto: Elias {bag.eventReads[existing.id].elias ? '· sim' : '· ainda não'} · Érica{' '}
             {bag.eventReads[existing.id].erica ? '· sim' : '· ainda não'}
           </Text>
         ) : null}
@@ -496,12 +508,7 @@ export default function EventFormScreen() {
       ) : null}
 
       <View style={{ height: space.md }} />
-      <Button
-        label={saving ? 'guardando…' : 'Salvar na agenda'}
-        icon="heart"
-        loading={saving}
-        onPress={save}
-      />
+      <Button label={saving ? 'guardando…' : 'Salvar na agenda'} icon="heart" loading={saving} onPress={save} />
       {existing ? (
         <Button label="Apagar plano" icon="trash-outline" variant="danger" onPress={remove} />
       ) : (

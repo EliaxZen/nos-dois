@@ -1,15 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Platform, Share, StyleSheet, Text, View } from 'react-native';
 import { useApp } from '../context/AppContext';
-import {
-  dailyStreak,
-  daysUntil,
-  newCapsule,
-  newList,
-  newMilestone,
-  newWish,
-  nextMilestone,
-} from '../lib/coupleBag';
+import { dailyStreak, daysUntil, newCapsule, newList, newMilestone, newWish, nextMilestone } from '../lib/coupleBag';
 import { questionForDate } from '../lib/dailyQuestions';
 import { todayISO, formatLong, isValidISODate, visibleItems } from '../lib/dates';
 import { freeTogetherDays } from '../lib/freeSlots';
@@ -54,9 +46,7 @@ export default function TogetherScreen() {
     updateBag((prev) => ({
       ...prev,
       milestones: (prev.milestones || []).map((m) =>
-        m && !m.deleted && !isValidISODate(m.date)
-          ? { ...m, deleted: true, updatedAt: Date.now() }
-          : m
+        m && !m.deleted && !isValidISODate(m.date) ? { ...m, deleted: true, updatedAt: Date.now() } : m
       ),
     }));
   }, [bag.milestones, updateBag]);
@@ -284,11 +274,20 @@ export default function TogetherScreen() {
           ))}
       </Section>
 
-      <Section icon="sunny-outline" title="Estamos livres?" text="Próximos dias sem plano dos dois. Toque num dia para combinar.">
+      <Section
+        icon="sunny-outline"
+        title="Estamos livres?"
+        text="Próximos dias sem plano dos dois. Toque num dia para combinar."
+      >
         <ChipRow>
           {freeDays.length ? (
             freeDays.map((iso) => (
-              <Chip key={iso} label={formatLong(iso)} onPress={() => openEventForm({ ideaDate: iso })} color={colors.teal} />
+              <Chip
+                key={iso}
+                label={formatLong(iso)}
+                onPress={() => openEventForm({ ideaDate: iso })}
+                color={colors.teal}
+              />
             ))
           ) : (
             <Text style={styles.meta}>Agenda cheia — que luxo.</Text>
@@ -316,7 +315,9 @@ export default function TogetherScreen() {
 
       <Section icon="chatbubble-ellipses-outline" title="Pergunta do dia" text={qText}>
         <Text style={styles.streak} accessibilityLabel={streak ? `Sequência de ${streak} dias` : 'Sem sequência ainda'}>
-          {streak ? `🔥 ${streak} ${streak === 1 ? 'dia seguido' : 'dias seguidos'} respondendo juntos` : 'Respondam no mesmo dia pra começar uma sequência.'}
+          {streak
+            ? `🔥 ${streak} ${streak === 1 ? 'dia seguido' : 'dias seguidos'} respondendo juntos`
+            : 'Respondam no mesmo dia pra começar uma sequência.'}
         </Text>
         {myAnswer ? (
           <Text style={styles.meta}>Você: {myAnswer.text}</Text>
@@ -413,7 +414,11 @@ export default function TogetherScreen() {
         ))}
       </Section>
 
-      <Section icon="star-outline" title="Desejos" text="Lugares e coisas que vocês querem viver. O outro vê tudo aqui.">
+      <Section
+        icon="star-outline"
+        title="Desejos"
+        text="Lugares e coisas que vocês querem viver. O outro vê tudo aqui."
+      >
         <ThemedTextInput
           variant="field"
           style={styles.inputGap}
@@ -423,7 +428,13 @@ export default function TogetherScreen() {
           onChangeText={setWishDraft}
           placeholderTextColor={colors.muted}
         />
-        <Button style={styles.btnGap} label="Adicionar desejo" icon="star-outline" variant="outline" onPress={addWish} />
+        <Button
+          style={styles.btnGap}
+          label="Adicionar desejo"
+          icon="star-outline"
+          variant="outline"
+          onPress={addWish}
+        />
         {(bag.wishlist || []).map((item) => (
           <Chip
             key={item.id}
@@ -442,7 +453,11 @@ export default function TogetherScreen() {
         ))}
       </Section>
 
-      <Section icon="heart-circle-outline" title="Ideias que os dois curtiram" text="Quando os dois curtem a ideia do dia na Home, ela aparece aqui.">
+      <Section
+        icon="heart-circle-outline"
+        title="Ideias que os dois curtiram"
+        text="Quando os dois curtem a ideia do dia na Home, ela aparece aqui."
+      >
         {matches.length ? (
           matches.map((key) => (
             <Button
@@ -497,7 +512,11 @@ export default function TogetherScreen() {
         })}
       </Section>
 
-      <Section icon="time-outline" title="Nossas memórias" text="Tudo que vocês já viveram, do mais recente pro mais antigo.">
+      <Section
+        icon="time-outline"
+        title="Nossas memórias"
+        text="Tudo que vocês já viveram, do mais recente pro mais antigo."
+      >
         <MemoriesTimeline events={events} today={today} />
       </Section>
 
@@ -508,17 +527,25 @@ export default function TogetherScreen() {
               key={key}
               label={key === 'auto' ? 'auto' : seasonAccent(key).label}
               active={(bag.seasonTheme || 'auto') === key}
-              onPress={() =>
-                updateBag((prev) => ({ ...prev, seasonTheme: key, seasonUpdatedAt: Date.now() }))
-              }
+              onPress={() => updateBag((prev) => ({ ...prev, seasonTheme: key, seasonUpdatedAt: Date.now() }))}
               color={colors.rose}
             />
           ))}
         </ChipRow>
       </Section>
 
-      <Section icon="download-outline" title="Exportar agenda" text="Gera um arquivo .ics pra backup ou para outro calendário.">
-        <Button style={styles.btnGap} label="Compartilhar .ics" icon="download-outline" variant="outline" onPress={exportIcs} />
+      <Section
+        icon="download-outline"
+        title="Exportar agenda"
+        text="Gera um arquivo .ics pra backup ou para outro calendário."
+      >
+        <Button
+          style={styles.btnGap}
+          label="Compartilhar .ics"
+          icon="download-outline"
+          variant="outline"
+          onPress={exportIcs}
+        />
       </Section>
 
       <View style={{ height: space.lg }} />

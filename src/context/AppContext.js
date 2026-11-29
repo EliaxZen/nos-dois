@@ -224,9 +224,7 @@ export function AppProvider({ children }) {
       ready,
       who,
       coupleCode,
-      events: coupleCode
-        ? events.filter((item) => !item || !item.privateDraft || item.createdBy === who)
-        : [],
+      events: coupleCode ? events.filter((item) => !item || !item.privateDraft || item.createdBy === who) : [],
       saving,
       synced,
       presence,
@@ -300,9 +298,7 @@ export function AppProvider({ children }) {
           if (/Sem código/i.test(msg)) {
             throw new Error('Este celular ainda não entrou no espaço do casal. Volta e cola o código.');
           }
-          throw new Error(
-            'Não deu para guardar o plano. Confere a internet — o que já estava na agenda continua aí.'
-          );
+          throw new Error('Não deu para guardar o plano. Confere a internet — o que já estava na agenda continua aí.');
         } finally {
           setSaving(false);
         }

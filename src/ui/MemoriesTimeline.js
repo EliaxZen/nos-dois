@@ -5,7 +5,20 @@ import { colors, personColor, personName, radius, space, type } from '../theme';
 import { Button } from './primitives';
 
 const PAGE = 8;
-const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const MONTHS = [
+  'janeiro',
+  'fevereiro',
+  'março',
+  'abril',
+  'maio',
+  'junho',
+  'julho',
+  'agosto',
+  'setembro',
+  'outubro',
+  'novembro',
+  'dezembro',
+];
 
 function monthLabel(ym) {
   const [y, m] = ym.split('-');
@@ -34,7 +47,11 @@ export default function MemoriesTimeline({ events, today }) {
         return (
           <View key={item.id || `${item.date}-${item.title}`}>
             {header ? <Text style={styles.month}>{header}</Text> : null}
-            <View style={styles.row} accessible accessibilityLabel={`${formatLong(item.date)}, ${item.title}${by ? `, por ${personName(by)}` : ''}`}>
+            <View
+              style={styles.row}
+              accessible
+              accessibilityLabel={`${formatLong(item.date)}, ${item.title}${by ? `, por ${personName(by)}` : ''}`}
+            >
               <View style={[styles.dot, { backgroundColor: personColor(by) }]} />
               <View style={styles.body}>
                 <Text style={styles.title}>{item.title}</Text>

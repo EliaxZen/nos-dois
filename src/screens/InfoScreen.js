@@ -67,8 +67,8 @@ export default function InfoScreen() {
 
       <Chapter title="O que é">
         <Lead>
-          Nós Dois é a agenda privada do Elias e da Érica. Cada um escolhe quem é neste celular, um cria o espaço e manda
-          o código; o outro entra. Em alguns segundos os dois veem a mesma vida juntos.
+          Nós Dois é a agenda privada do Elias e da Érica. Cada um escolhe quem é neste celular, um cria o espaço e
+          manda o código; o outro entra. Em alguns segundos os dois veem a mesma vida juntos.
         </Lead>
         <P>
           Não tem servidor próprio: o app grava localmente e sincroniza um JSON na nuvem (MantleDB). Sem FCM, sem OAuth,
@@ -78,8 +78,8 @@ export default function InfoScreen() {
 
       <Chapter title="Código e sync">
         <P>
-          O código tem 6 caracteres no formato ABC-DEF (sem I, O, 0, 1). Não expira. O documento na nuvem usa o código sem
-          hífen.
+          O código tem 6 caracteres no formato ABC-DEF (sem I, O, 0, 1). Não expira. O documento na nuvem usa o código
+          sem hífen.
         </P>
         <P>
           A cada ~4 segundos o app puxa mudanças. Merge last-write-wins por updatedAt. Apagar usa tombstone. Sem
@@ -92,19 +92,19 @@ export default function InfoScreen() {
 
       <Chapter title="Home e planos">
         <P>
-          A Home mostra a faixa de dias, o dia selecionado, o fim de semana e o que vem depois. Combinar abre o formulário
-          de plano. Lilás é Elias; rosa é Érica; juntos usam os dois.
+          A Home mostra a faixa de dias, o dia selecionado, o fim de semana e o que vem depois. Combinar abre o
+          formulário de plano. Lilás é Elias; rosa é Érica; juntos usam os dois.
         </P>
         <P>
-          Repetições: uma vez, diário, a cada 2 dias, semanal, quinzenal, fins de semana, fins alternados, mensal. O card
-          mostra horário, lembrete e pra quem.
+          Repetições: uma vez, diário, a cada 2 dias, semanal, quinzenal, fins de semana, fins alternados, mensal. O
+          card mostra horário, lembrete e pra quem.
         </P>
       </Chapter>
 
       <Chapter title="Clima e extras">
         <P>
-          Cidade vem de GPS, CEP ou lista. Open-Meteo traz o céu; feriados e extras (lua, ar, ondas no litoral, bilhete do
-          dia) entram quando a API responde. Se uma falhar, o resto segue.
+          Cidade vem de GPS, CEP ou lista. Open-Meteo traz o céu; feriados e extras (lua, ar, ondas no litoral, bilhete
+          do dia) entram quando a API responde. Se uma falhar, o resto segue.
         </P>
       </Chapter>
 
@@ -118,7 +118,8 @@ export default function InfoScreen() {
       <Chapter title="Avisos no Android">
         <Lead>Se o lembrete chega num celular e no outro não:</Lead>
         <P>
-          1. Ajustes do celular → Apps → Nós Dois → Notificações → tudo liberado (incluindo o canal “Lembretes urgentes”).
+          1. Ajustes do celular → Apps → Nós Dois → Notificações → tudo liberado (incluindo o canal “Lembretes
+          urgentes”).
         </P>
         <P>2. Bateria → sem restrição / sem “otimizar” o Nós Dois (Xiaomi, Samsung e Motorola adoram silenciar app).</P>
         <P>3. No app: Ajustes → Liberar avisos + Tocar lembretes neste celular (teste local).</P>
@@ -129,8 +130,8 @@ export default function InfoScreen() {
 
       <Chapter title="Ajustes">
         <P>
-          Em Ajustes ficam o código, mandar código, sincronizar, toque, buscar atualização, cidade do clima e padrões dos
-          planos. O ícone de brilho na Home abre o Cantinho+ (listas, datas, cápsulas…).
+          Em Ajustes ficam o código, mandar código, sincronizar, toque, buscar atualização, cidade do clima e padrões
+          dos planos. O ícone de brilho na Home abre o Cantinho+ (listas, datas, cápsulas…).
         </P>
       </Chapter>
 

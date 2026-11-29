@@ -19,7 +19,9 @@ import { ActionRow, Avatar, Chip, ChipRow, CoupleAvatars, Group, SettingBlock } 
 import { softAlert, softConfirm, softDialog } from '../ui/softDialogBus';
 
 function formatCep(value) {
-  const digits = String(value || '').replace(/\D/g, '').slice(0, 8);
+  const digits = String(value || '')
+    .replace(/\D/g, '')
+    .slice(0, 8);
   if (digits.length <= 5) return digits;
   return `${digits.slice(0, 5)}-${digits.slice(5)}`;
 }
@@ -93,11 +95,15 @@ export default function SettingsScreen() {
   };
 
   const leave = async () => {
-    const choice = await softConfirm('Sair deste cantinho?', 'A agenda continua no outro celular. É só entrar de novo com o mesmo código.', {
-      confirmLabel: 'Sair do espaço',
-      cancelLabel: 'Ficar',
-      destructive: true,
-    });
+    const choice = await softConfirm(
+      'Sair deste cantinho?',
+      'A agenda continua no outro celular. É só entrar de novo com o mesmo código.',
+      {
+        confirmLabel: 'Sair do espaço',
+        cancelLabel: 'Ficar',
+        destructive: true,
+      }
+    );
     if (choice !== 'confirm') return;
     try {
       await leaveCouple();
@@ -323,7 +329,10 @@ export default function SettingsScreen() {
                   new Promise((resolve) => setTimeout(() => resolve(null), 14000)),
                 ]);
                 if (!place) {
-                  await softAlert('Sem localização', 'Libera o GPS nas permissões do celular — a gente puxa a cidade certinha.');
+                  await softAlert(
+                    'Sem localização',
+                    'Libera o GPS nas permissões do celular — a gente puxa a cidade certinha.'
+                  );
                   return;
                 }
                 setCity(place.name);
@@ -374,7 +383,11 @@ export default function SettingsScreen() {
       </SettingBlock>
 
       <GroupLabel>Padrões dos planos</GroupLabel>
-      <SettingBlock icon="sunny-outline" title="O que conta como fim de semana" text="Sexta entra se vocês já começam o rolê nela.">
+      <SettingBlock
+        icon="sunny-outline"
+        title="O que conta como fim de semana"
+        text="Sexta entra se vocês já começam o rolê nela."
+      >
         <NativePicker
           selectedValue={prefs.weekendStart || 'saturday'}
           onValueChange={(value) => patchPrefs({ weekendStart: value })}
@@ -382,7 +395,11 @@ export default function SettingsScreen() {
         />
       </SettingBlock>
 
-      <SettingBlock icon="refresh-outline" title="Ao criar um plano" text="Repetição e pra quem. Cada plano ainda pode mudar.">
+      <SettingBlock
+        icon="refresh-outline"
+        title="Ao criar um plano"
+        text="Repetição e pra quem. Cada plano ainda pode mudar."
+      >
         <NativePicker
           label="Repetição padrão"
           selectedValue={prefs.defaultRepeat || 'once'}
@@ -391,9 +408,24 @@ export default function SettingsScreen() {
         />
         <Text style={styles.hourLabel}>Pra quem</Text>
         <ChipRow style={styles.chips}>
-          <Chip label="Nós dois" active={prefs.defaultForWho === 'ambos'} onPress={() => patchPrefs({ defaultForWho: 'ambos' })} color={colors.gold} />
-          <Chip label="Elias" active={prefs.defaultForWho === 'elias'} onPress={() => patchPrefs({ defaultForWho: 'elias' })} color={colors.lilac} />
-          <Chip label="Érica" active={prefs.defaultForWho === 'erica'} onPress={() => patchPrefs({ defaultForWho: 'erica' })} color={colors.rose} />
+          <Chip
+            label="Nós dois"
+            active={prefs.defaultForWho === 'ambos'}
+            onPress={() => patchPrefs({ defaultForWho: 'ambos' })}
+            color={colors.gold}
+          />
+          <Chip
+            label="Elias"
+            active={prefs.defaultForWho === 'elias'}
+            onPress={() => patchPrefs({ defaultForWho: 'elias' })}
+            color={colors.lilac}
+          />
+          <Chip
+            label="Érica"
+            active={prefs.defaultForWho === 'erica'}
+            onPress={() => patchPrefs({ defaultForWho: 'erica' })}
+            color={colors.rose}
+          />
         </ChipRow>
       </SettingBlock>
 
@@ -407,7 +439,11 @@ export default function SettingsScreen() {
         </View>
       </SettingBlock>
 
-      <SettingBlock icon="notifications-outline" title="Lembrete padrão" text={`Aviso às ${prefs.notifyHour}. Vale para planos novos.`}>
+      <SettingBlock
+        icon="notifications-outline"
+        title="Lembrete padrão"
+        text={`Aviso às ${prefs.notifyHour}. Vale para planos novos.`}
+      >
         <View style={styles.switchBlock}>
           <NativeSwitchRow
             label="2 dias antes"

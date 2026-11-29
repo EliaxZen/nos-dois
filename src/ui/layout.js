@@ -106,20 +106,16 @@ export function Screen({ children, scroll = false, style }) {
 
   const topPad = layout.isWeb ? 0 : layout.insets.top;
   /** Expo edge-to-edge no Android: sem behavior o teclado cobre os inputs. */
-  const avoidProps =
-    layout.isWeb
-      ? {}
-      : {
-          behavior: 'padding',
-          keyboardVerticalOffset: headerHeight || (Platform.OS === 'ios' ? topPad : 0),
-        };
+  const avoidProps = layout.isWeb
+    ? {}
+    : {
+        behavior: 'padding',
+        keyboardVerticalOffset: headerHeight || (Platform.OS === 'ios' ? topPad : 0),
+      };
 
   if (scroll) {
     return (
-      <KeyboardAvoidingView
-        style={[styles.outer, shell && styles.outerWeb, { paddingTop: topPad }]}
-        {...avoidProps}
-      >
+      <KeyboardAvoidingView style={[styles.outer, shell && styles.outerWeb, { paddingTop: topPad }]} {...avoidProps}>
         <SoftBackdrop />
         <ScrollView
           keyboardShouldPersistTaps="handled"

@@ -94,13 +94,7 @@ export default function SoftDialogHost() {
                         cancel && styles.btnGhost,
                       ]}
                     >
-                      <Text
-                        style={[
-                          styles.btnText,
-                          destructive && styles.btnTextOn,
-                          cancel && styles.btnTextGhost,
-                        ]}
-                      >
+                      <Text style={[styles.btnText, destructive && styles.btnTextOn, cancel && styles.btnTextGhost]}>
                         {btn.label}
                       </Text>
                     </PressableScale>

@@ -39,7 +39,9 @@ export function todayISO() {
 
 export function atLocal(isoDate, hhmm) {
   const date = parseISODate(isoDate);
-  const bits = String(hhmm || '10:00').split(':').map(Number);
+  const bits = String(hhmm || '10:00')
+    .split(':')
+    .map(Number);
   const hh = Number.isFinite(bits[0]) ? bits[0] : 10;
   const mm = Number.isFinite(bits[1]) ? bits[1] : 0;
   return new Date(date.getFullYear(), date.getMonth(), date.getDate(), hh, mm, 0, 0);

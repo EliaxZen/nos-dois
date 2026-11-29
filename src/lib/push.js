@@ -8,7 +8,10 @@ const PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 
 function projectId() {
   return (
-    (Constants.expoConfig && Constants.expoConfig.extra && Constants.expoConfig.extra.eas && Constants.expoConfig.extra.eas.projectId) ||
+    (Constants.expoConfig &&
+      Constants.expoConfig.extra &&
+      Constants.expoConfig.extra.eas &&
+      Constants.expoConfig.extra.eas.projectId) ||
     (Constants.easConfig && Constants.easConfig.projectId) ||
     null
   );

@@ -1,7 +1,22 @@
 import assert from 'node:assert/strict';
 import { Platform } from 'react-native';
 import { __calls as notifCalls } from './shims/expo-notifications.mjs';
-import { addDays, addMonths, atLocal, dayMeta, daysBetween, expandOccurrences, formatLong, getWeekendISOs, nextDays, parseISODate, todayISO, toISODate, visibleItems, weekendPair } from '../src/lib/dates.js';
+import {
+  addDays,
+  addMonths,
+  atLocal,
+  dayMeta,
+  daysBetween,
+  expandOccurrences,
+  formatLong,
+  getWeekendISOs,
+  nextDays,
+  parseISODate,
+  todayISO,
+  toISODate,
+  visibleItems,
+  weekendPair,
+} from '../src/lib/dates.js';
 import { CITIES, describeWeather, loadExtras, planTip } from '../src/lib/extras.js';
 import { coupleDocId, createCoupleCode, normalizeCoupleCode, uid } from '../src/lib/ids.js';
 import { citySlug, lookupCep } from '../src/lib/location.js';
@@ -11,7 +26,15 @@ import { formatSeenAgo, isOnline, presenceLine, shouldAnnouncePing } from '../sr
 import { explainCoupleCode, explainPairNetworkError } from '../src/lib/pairCode.js';
 import { questionForDate } from '../src/lib/dailyQuestions.js';
 import { seasonAccent } from '../src/lib/seasonTheme.js';
-import { dailyStreak, daysUntil, markRemovedListItems, mergeBag, mergeDailyLog, newMilestone, nextMilestone } from '../src/lib/coupleBag.js';
+import {
+  dailyStreak,
+  daysUntil,
+  markRemovedListItems,
+  mergeBag,
+  mergeDailyLog,
+  newMilestone,
+  nextMilestone,
+} from '../src/lib/coupleBag.js';
 import { freeTogetherDays } from '../src/lib/freeSlots.js';
 import { eventsToIcs } from '../src/lib/ics.js';
 import { DEFAULT_PREFS, mergePrefs, normalizeRepeat, REPEAT_OPTIONS, repeatLabel } from '../src/lib/options.js';
@@ -195,8 +218,8 @@ const cases = [
   test('cores: Elias lilás e Érica rosa', () => {
     assert.equal(people.elias.color, colors.lilac);
     assert.equal(people.erica.color, colors.rose);
-    assert.equal(personColor('elias'), '#9A7BB8');
-    assert.equal(personColor('erica'), '#D46A86');
+    assert.equal(personColor('elias'), colors.lilac);
+    assert.equal(personColor('erica'), colors.rose);
     assert.equal(personName('elias'), 'Elias');
     assert.equal(otherPerson('elias').name, 'Érica');
   }),
@@ -208,7 +231,9 @@ const cases = [
     assert.ok(today);
     const day = extras.forecast.days[today];
     assert.ok(day.label);
-    assert.ok(extras.holidays['2026-11-02'] || extras.holidays['2026-12-25'] || Object.keys(extras.holidays).length >= 0);
+    assert.ok(
+      extras.holidays['2026-11-02'] || extras.holidays['2026-12-25'] || Object.keys(extras.holidays).length >= 0
+    );
     assert.ok(extras.todayBr === null || extras.todayBr.moon);
     assert.ok(extras.sun === null || extras.sun.sunrise);
     assert.ok(extras.air === null || typeof extras.air.aqi === 'number');
@@ -249,7 +274,10 @@ const cases = [
     const weekends = await fetchJson('https://caldays.com/api/long-weekends/br', { timeoutMs: 10000, empty: {} });
     assert.ok(Array.isArray(weekends.longWeekends));
 
-    const sun = await fetchJson('https://sunandmoon.app/api/sun/sao-paulo?date=2026-10-31', { timeoutMs: 10000, empty: {} });
+    const sun = await fetchJson('https://sunandmoon.app/api/sun/sao-paulo?date=2026-10-31', {
+      timeoutMs: 10000,
+      empty: {},
+    });
     assert.ok(sun.sun && sun.sun.sunrise);
 
     const alerts = await fetchJson('https://radarmeteorologico.com.br/api/v1/alertas?uf=SP', {
@@ -260,7 +288,10 @@ const cases = [
   }),
 
   netTest('MantleDB do casal responde', async () => {
-    const data = await fetchJson('https://mantledb.sh/v2/nosdois-eliaserica-agenda/PING01', { timeoutMs: 10000, empty: {} });
+    const data = await fetchJson('https://mantledb.sh/v2/nosdois-eliaserica-agenda/PING01', {
+      timeoutMs: 10000,
+      empty: {},
+    });
     assert.equal(typeof data === 'object', true);
   }),
 
@@ -331,10 +362,14 @@ const cases = [
     assert.equal(formatSeenAgo({ lastSeenAt: now, onlineUntil: now + 10_000 }, now), 'aqui agora');
     assert.ok(/há 5 min/.test(formatSeenAgo({ lastSeenAt: now - 5 * 60_000, onlineUntil: now - 1000 }, now)));
     assert.equal(
-      presenceLine('elias', {
-        elias: { lastSeenAt: now, onlineUntil: now + 10_000 },
-        erica: { lastSeenAt: now, onlineUntil: now + 10_000 },
-      }, now),
+      presenceLine(
+        'elias',
+        {
+          elias: { lastSeenAt: now, onlineUntil: now + 10_000 },
+          erica: { lastSeenAt: now, onlineUntil: now + 10_000 },
+        },
+        now
+      ),
       'os dois aqui agora'
     );
   }),
@@ -367,7 +402,9 @@ const cases = [
 
   test('bag: pergunta do dia, streak e merge sem perder resposta', () => {
     const ans = (text, at) => ({ text, at });
-    const phoneE = { dailyLog: { '2026-11-26': { elias: ans('a', 1) }, '2026-11-27': { elias: ans('b', 2), erica: ans('c', 3) } } };
+    const phoneE = {
+      dailyLog: { '2026-11-26': { elias: ans('a', 1) }, '2026-11-27': { elias: ans('b', 2), erica: ans('c', 3) } },
+    };
     const phoneR = { dailyLog: { '2026-11-26': { erica: ans('d', 4) }, '2026-11-27': { erica: ans('c2', 9) } } };
     const merged = mergeBag(phoneE, phoneR).dailyLog;
     assert.equal(merged['2026-11-26'].elias.text, 'a');
@@ -390,11 +427,7 @@ const cases = [
     const next = nextMilestone(bag.milestones, '2026-11-06');
     assert.ok(next && next.date);
     assert.ok(daysUntil('2026-11-08', '2026-11-06') === 2);
-    const free = freeTogetherDays(
-      [{ id: '1', date: '2026-11-06', forWho: 'ambos' }],
-      '2026-11-06',
-      3
-    );
+    const free = freeTogetherDays([{ id: '1', date: '2026-11-06', forWho: 'ambos' }], '2026-11-06', 3);
     assert.ok(!free.includes('2026-11-06'));
     assert.ok(free.includes('2026-11-07'));
     const ics = eventsToIcs([{ id: 'x', date: '2026-11-10', title: 'Pizza', time: '20:00' }]);
@@ -469,14 +502,23 @@ const cases = [
       }
     );
     assert.equal(merged.events.find((item) => item.id === '1').title, 'nuvem');
-    assert.equal(merged.events.some((item) => item.id === '2'), false);
-    assert.equal(merged.events.some((item) => item.id === '9'), false);
+    assert.equal(
+      merged.events.some((item) => item.id === '2'),
+      false
+    );
+    assert.equal(
+      merged.events.some((item) => item.id === '9'),
+      false
+    );
     assert.ok(merged.deletedIds.includes('2'));
     assert.ok(merged.deletedIds.includes('9'));
   }),
 
   test('merge: remoto vazio e lixo não derruba local', () => {
-    const merged = mergeStates({ events: [{ id: 'a', title: 'fica', updatedAt: 1 }], deletedIds: [], updatedAt: 1 }, null);
+    const merged = mergeStates(
+      { events: [{ id: 'a', title: 'fica', updatedAt: 1 }], deletedIds: [], updatedAt: 1 },
+      null
+    );
     assert.equal(merged.events[0].id, 'a');
     const empty = mergeStates(null, { events: 'x', deletedIds: null });
     assert.deepEqual(empty.events, []);

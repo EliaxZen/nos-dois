@@ -132,9 +132,7 @@ export default function PairScreen() {
       <FadeIn delay={160}>
         <View style={styles.joinCard}>
           <Text style={styles.joinTitle}>Já tenho o código</Text>
-          <Text style={styles.joinHint}>
-            Cola o que {other.name} te mandou — 6 caracteres, no formato ABC-DEF.
-          </Text>
+          <Text style={styles.joinHint}>Cola o que {other.name} te mandou — 6 caracteres, no formato ABC-DEF.</Text>
           <ThemedTextInput
             value={code}
             onChangeText={(value) => {
@@ -186,11 +184,7 @@ export default function PairScreen() {
       ) : null}
 
       <View style={{ height: space.xl }} />
-      <Button
-        label={`Não sou ${personName(who)}`}
-        variant="ghost"
-        onPress={() => chooseWho(null).catch(() => {})}
-      />
+      <Button label={`Não sou ${personName(who)}`} variant="ghost" onPress={() => chooseWho(null).catch(() => {})} />
     </Screen>
   );
 }

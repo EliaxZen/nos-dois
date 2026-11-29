@@ -157,16 +157,19 @@ export function mergeDailyLog(left, right) {
   const out = {};
   const l = asObject(left, {});
   const r = asObject(right, {});
-  [...new Set([...Object.keys(l), ...Object.keys(r)])].sort().slice(-400).forEach((date) => {
-    const a = asObject(l[date], {});
-    const b = asObject(r[date], {});
-    const day = {};
-    ['elias', 'erica'].forEach((id) => {
-      const answer = mergeAnswer(a[id], b[id]);
-      if (answer) day[id] = answer;
+  [...new Set([...Object.keys(l), ...Object.keys(r)])]
+    .sort()
+    .slice(-400)
+    .forEach((date) => {
+      const a = asObject(l[date], {});
+      const b = asObject(r[date], {});
+      const day = {};
+      ['elias', 'erica'].forEach((id) => {
+        const answer = mergeAnswer(a[id], b[id]);
+        if (answer) day[id] = answer;
+      });
+      out[date] = day;
     });
-    out[date] = day;
-  });
   return out;
 }
 
