@@ -13,6 +13,7 @@ import { Screen } from '../ui/layout';
 import MemoriesTimeline from '../ui/MemoriesTimeline';
 import ThemedTextInput from '../ui/ThemedTextInput';
 import DailyQuestion from '../ui/together/DailyQuestion';
+import QuizCard from '../ui/together/QuizCard';
 import { Button, Chip, ChipRow, SettingBlock } from '../ui/primitives';
 import { softAlert, softConfirm } from '../ui/softDialogBus';
 
@@ -275,6 +276,8 @@ export default function TogetherScreen() {
       </Section>
 
       <DailyQuestion who={who} bag={bag} updateBag={updateBag} today={today} />
+
+      <QuizCard who={who} bag={bag} updateBag={updateBag} />
 
       <Section icon="list-outline" title="Listas a dois" text="Mercado, filmes, afazeres…">
         <ThemedTextInput

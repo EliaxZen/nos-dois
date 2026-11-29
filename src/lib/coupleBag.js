@@ -1,5 +1,6 @@
 import { addDays, isValidISODate } from './dates.js';
 import { uid } from './ids.js';
+import { mergeQuiz } from './quiz.js';
 import { asArray, asObject } from './safe.js';
 
 /** Estado extra do casal (listas, datas sagradas, etc.) — merge item a item. */
@@ -14,6 +15,7 @@ export function emptyBag() {
     dailyQ: null,
     dailyLog: {},
     qDeck: { id: 'leves', updatedAt: 0 },
+    quiz: {},
     eventReads: {},
     seasonTheme: 'auto',
     deletedIds: [],
@@ -154,6 +156,7 @@ export function mergeBag(leftRaw, rightRaw) {
     dailyQ,
     dailyLog: mergeDailyLog(left.dailyLog, right.dailyLog),
     qDeck: lww(left.qDeck, right.qDeck, emptyBag().qDeck),
+    quiz: mergeQuiz(left.quiz, right.quiz),
     eventReads: mergeReads(left.eventReads, right.eventReads),
     seasonTheme:
       (right.seasonUpdatedAt || 0) >= (left.seasonUpdatedAt || 0)

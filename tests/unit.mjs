@@ -34,6 +34,7 @@ import { citySlug, lookupCep } from '../src/lib/location.js';
 import { emptyIdeaForDate } from '../src/lib/emptyIdeas.js';
 import { buildNotificationJobs, syncNotifications } from '../src/lib/notifications.js';
 import { onThisDay } from '../src/lib/memories.js';
+import { mergeQuiz, nextQuizQuestion, QUIZ, quizResults, quizWaiting } from '../src/lib/quiz.js';
 import { formatSeenAgo, isOnline, presenceLine, shouldAnnouncePing, syncLine } from '../src/lib/presence.js';
 import { explainCoupleCode, explainPairNetworkError } from '../src/lib/pairCode.js';
 import { answeredHistory, QUESTION_DECKS, questionForDate, questionOfDay } from '../src/lib/dailyQuestions.js';
@@ -909,6 +910,26 @@ const cases = [
     // resposta com q sobrevive ao merge
     const m = mergeBag({ dailyLog: { d: { elias: { text: 'x', at: 2, q: 'Q' } } } }, { dailyLog: { d: {} } });
     assert.equal(m.dailyLog.d.elias.q, 'Q');
+  }),
+
+  test('JO-02: quiz — merge por pessoa não perde resposta, revela só com os dois', () => {
+    const id = QUIZ[0].id;
+    const e = { [id]: { elias: { self: 0, guess: 1, at: 10 } } };
+    const r = { [id]: { erica: { self: 1, guess: 2, at: 11 } } };
+    const m = mergeBag({ quiz: e }, { quiz: r }).quiz;
+    assert.deepEqual(m[id], { elias: e[id].elias, erica: r[id].erica });
+    assert.deepEqual(mergeQuiz(r, e), mergeQuiz(e, r));
+    assert.deepEqual(mergeBag({ quiz: e }, {}).quiz, e, 'bag da 1.0 sem quiz não apaga');
+    const newer = { [id]: { elias: { self: 3, guess: 3, at: 20 } } };
+    assert.equal(mergeQuiz(newer, e)[id].elias.self, 3);
+    assert.equal(quizResults(e, 'elias', 'erica').length, 0, 'sem o outro não revela');
+    assert.equal(quizWaiting(e, 'elias', 'erica'), 1);
+    const res = quizResults(m, 'elias', 'erica');
+    assert.equal(res.length, 1);
+    assert.equal(res[0].iGotIt, true, 'Elias chutou 1, Érica respondeu 1');
+    assert.equal(res[0].theyGotIt, false);
+    assert.equal(nextQuizQuestion(m, 'elias').id, QUIZ[1].id);
+    assert.equal(nextQuizQuestion(null, 'erica').id, QUIZ[0].id);
   }),
 
   test('SY-01: merge por campo — título de um e hora do outro sobrevivem; 1.0 continua LWW', () => {
