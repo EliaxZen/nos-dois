@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Share, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { useApp } from '../context/AppContext';
 import { NEWS, newsMessage } from '../lib/changelog';
@@ -13,10 +14,11 @@ import { lookupCep, requestPreciseLocation } from '../lib/location';
 import { requestNotificationPermission } from '../lib/notifications';
 import { notificationStatusLine } from '../lib/notifyStatus';
 import { checkForOtaUpdate } from '../lib/otaUpdate';
+import { clearAvatar, photosAvailable, setAvatar } from '../lib/photos';
 import { REPEAT_OPTIONS, WEEKEND_OPTIONS } from '../lib/options';
 import { colors, otherPerson, personName, radius, space, type } from '../theme';
 import { Screen, useLayout } from '../ui/layout';
-import { FadeIn, HeartLoader } from '../ui/motion';
+import { FadeIn, HeartLoader, PressableScale } from '../ui/motion';
 import NativePicker from '../ui/NativePicker';
 import NativeSwitchRow from '../ui/NativeSwitchRow';
 import ThemedTextInput from '../ui/ThemedTextInput';
@@ -52,6 +54,8 @@ export default function SettingsScreen() {
     switchCouple,
     testRemindersNow,
     nudgePartner,
+    bag,
+    updateBag,
   } = useApp();
   const { compact } = useLayout();
   const other = otherPerson(who);
@@ -66,6 +70,31 @@ export default function SettingsScreen() {
   const [checkingOta, setCheckingOta] = useState(false);
   const [notifyLine, setNotifyLine] = useState('');
   const [notifyOk, setNotifyOk] = useState(false);
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const canAvatar = !!coupleCode && photosAvailable();
+  const hasAvatar = !!(bag && bag.avatars && bag.avatars[who] && bag.avatars[who].photoId);
+
+  const editAvatar = async () => {
+    if (avatarBusy) return;
+    const buttons = [{ id: 'pick', label: 'Escolher foto', role: 'primary' }];
+    if (hasAvatar) buttons.push({ id: 'remove', label: 'Remover foto', role: 'destructive' });
+    buttons.push({ id: 'cancel', label: 'Deixa pra lá', role: 'cancel' });
+    const choice = await softDialog({
+      title: 'Sua foto',
+      message: `Aparece pra ${other.name} e aqui no app, no lugar da inicial. Só você troca a sua.`,
+      buttons,
+    });
+    if (choice !== 'pick' && choice !== 'remove') return;
+    setAvatarBusy(true);
+    try {
+      if (choice === 'pick') await setAvatar(coupleCode, who, updateBag);
+      else await clearAvatar(coupleCode, who, updateBag);
+    } catch (_error) {
+      await softAlert('Não deu', 'A foto não foi. Confere a internet e tenta de novo.');
+    } finally {
+      setAvatarBusy(false);
+    }
+  };
 
   useEffect(() => {
     let alive = true;
@@ -170,12 +199,24 @@ export default function SettingsScreen() {
         </View>
       </FadeIn>
 
-      <View style={styles.who}>
+      <PressableScale
+        style={styles.who}
+        onPress={canAvatar ? editAvatar : undefined}
+        disabled={!canAvatar || avatarBusy}
+        accessibilityRole={canAvatar ? 'button' : 'text'}
+        accessibilityLabel={
+          canAvatar
+            ? `${personName(who)} neste aparelho. Mudar minha foto de perfil`
+            : `${personName(who)} neste aparelho`
+        }
+        accessibilityHint={canAvatar ? 'Abre as opções para escolher ou remover a foto' : undefined}
+      >
         <Avatar personId={who} size={36} />
         <Text style={styles.whoText} numberOfLines={2}>
-          {personName(who)} neste aparelho
+          {avatarBusy ? 'Atualizando a foto…' : `${personName(who)} neste aparelho`}
         </Text>
-      </View>
+        {canAvatar ? <Ionicons name="camera-outline" size={18} color={colors.ink} accessibilityElementsHidden /> : null}
+      </PressableScale>
 
       <GroupLabel>Código do casal</GroupLabel>
       <View style={styles.codeBox}>

@@ -45,6 +45,7 @@ import {
   dailyStreak,
   daysUntil,
   markRemovedListItems,
+  mergeAvatars,
   mergeBag,
   mergeDailyLog,
   newMilestone,
@@ -739,6 +740,28 @@ const cases = [
     assert.ok(afterDelete.deletedIds.includes(m.id));
     const stale = mergeBag(afterDelete, { milestones: [m] });
     assert.equal(stale.milestones.length, 0);
+  }),
+
+  test('bag: foto de perfil por pessoa, mais nova vence e remoção não ressuscita', () => {
+    const old = { photoId: 'v1', updatedAt: 10 };
+    const next = { photoId: 'v2', updatedAt: 20 };
+    const gone = { photoId: null, updatedAt: 30 };
+    assert.deepEqual(mergeBag({ avatars: { elias: old } }, { avatars: { elias: next } }).avatars.elias, next);
+    assert.deepEqual(mergeBag({ avatars: { elias: next } }, { avatars: { elias: old } }).avatars.elias, next);
+    // pessoas independentes: o celular da Érica não derruba a foto do Elias
+    const both = mergeBag({ avatars: { elias: next } }, { avatars: { erica: old } });
+    assert.equal(both.avatars.elias.photoId, 'v2');
+    assert.equal(both.avatars.erica.photoId, 'v1');
+    // remoção propaga e a cópia velha não volta
+    const removed = mergeBag({ avatars: { elias: next } }, { avatars: { elias: gone } });
+    assert.deepEqual(removed.avatars.elias, gone);
+    assert.deepEqual(mergeBag(removed, { avatars: { elias: next } }).avatars.elias, gone);
+    // bag antigo (sem avatars) e lixo não quebram
+    assert.deepEqual(mergeBag({}, { milestones: [] }).avatars, { elias: null, erica: null });
+    assert.deepEqual(mergeAvatars({ elias: 'x', erica: { photoId: 5, updatedAt: 1 } }, null), {
+      elias: null,
+      erica: { photoId: null, updatedAt: 1 },
+    });
   }),
 
   test('bag: fotos adicionadas nos dois celulares se juntam e a remoção vira lápide', () => {

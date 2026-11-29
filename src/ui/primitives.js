@@ -1,7 +1,10 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useReducedMotion } from 'react-native-reanimated';
+import { useOptionalApp } from '../context/AppContext';
 import { hapticSelect, hapticTap } from '../lib/haptics';
+import { fetchAvatar, photosAvailable } from '../lib/photos';
 import { repeatLabel } from '../lib/options';
 import { syncLine } from '../lib/presence';
 import { subscribeCloudStatus } from '../lib/sync';
@@ -15,10 +18,57 @@ function breakLong(text) {
 
 const webFocusable = Platform.OS === 'web' ? { dataSet: { focusable: 'true' } } : null;
 
+// expo-image é nativo: sem ele (APK antigo/web) fica a inicial
+let ExpoImage = null;
+try {
+  ExpoImage = require('expo-image').Image;
+} catch (_error) {
+  ExpoImage = null;
+}
+
+const avatarUris = new Map(); // photoId -> uri: evita ler o disco em cada avatar de cada lista
+
+/** Foto de perfil da pessoa (cache local; baixa 1x por photoId; tenta de novo a cada 15s). null = usa a inicial. */
+function useAvatarUri(personId) {
+  const app = useOptionalApp();
+  const code = app && app.coupleCode;
+  const entry = app && app.bag && app.bag.avatars && app.bag.avatars[personId];
+  const photoId = entry && entry.photoId;
+  const [got, setGot] = useState(null); // { id, uri } baixado/lido do disco depois da 1ª renderização
+  const usable = !!(photoId && code && ExpoImage && photosAvailable());
+  useEffect(() => {
+    if (!usable || avatarUris.has(photoId)) return undefined;
+    let alive = true;
+    let timer;
+    const load = async () => {
+      const uri = await fetchAvatar(code, personId, photoId);
+      if (!alive) return;
+      if (uri) {
+        avatarUris.set(photoId, uri);
+        setGot({ id: photoId, uri });
+      } else timer = setTimeout(load, 15000);
+    };
+    load();
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [usable, code, personId, photoId]);
+  const uri = !usable ? null : avatarUris.get(photoId) || (got && got.id === photoId ? got.uri : null);
+  return uri;
+}
+
 export function Avatar({ personId, size = 42 }) {
   const person = people[personId] || { initial: 'N', color: colors.rose };
+  const uri = useAvatarUri(personId);
+  const reduce = useReducedMotion();
+  const [failed, setFailed] = useState(null);
+  const photo = uri && failed !== uri ? uri : null;
   return (
     <View
+      accessible={photo ? true : undefined}
+      accessibilityRole={photo ? 'image' : undefined}
+      accessibilityLabel={photo ? `Foto de ${person.name || person.initial}` : undefined}
       style={{
         width: size,
         height: size,
@@ -28,6 +78,7 @@ export function Avatar({ personId, size = 42 }) {
         justifyContent: 'center',
         borderWidth: 2,
         borderColor: colors.line,
+        overflow: 'hidden',
       }}
     >
       <Text
@@ -37,6 +88,16 @@ export function Avatar({ personId, size = 42 }) {
       >
         {person.initial}
       </Text>
+      {photo ? (
+        <ExpoImage
+          source={{ uri: photo }}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+          transition={reduce ? 0 : 200}
+          onError={() => setFailed(photo)}
+          accessible={false}
+        />
+      ) : null}
     </View>
   );
 }

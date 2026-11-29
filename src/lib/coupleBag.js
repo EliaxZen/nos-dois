@@ -12,6 +12,7 @@ export function emptyBag() {
     wishlist: [],
     capsules: [],
     photos: [],
+    avatars: { elias: null, erica: null },
     ideaVotes: {},
     dateNight: { perWeek: 1, updatedAt: 0 },
     dailyQ: null,
@@ -118,6 +119,23 @@ function lww(a, b, fallback) {
   return (r.updatedAt || 0) >= (l.updatedAt || 0) ? r : l;
 }
 
+/** Foto de perfil por pessoa: { photoId, updatedAt }; remover = photoId null (lápide, nunca ressuscita). Mais nova vence, por pessoa. */
+export function mergeAvatars(left, right) {
+  const clean = (v) =>
+    v && typeof v === 'object' && !Array.isArray(v) && typeof v.updatedAt === 'number'
+      ? { photoId: typeof v.photoId === 'string' && v.photoId ? v.photoId : null, updatedAt: v.updatedAt }
+      : null;
+  const l = asObject(left, {});
+  const r = asObject(right, {});
+  const out = {};
+  ['elias', 'erica'].forEach((who) => {
+    const a = clean(l[who]);
+    const b = clean(r[who]);
+    out[who] = a && b ? (b.updatedAt >= a.updatedAt ? b : a) : a || b;
+  });
+  return out;
+}
+
 export function mergeBag(leftRaw, rightRaw) {
   const left = { ...emptyBag(), ...asObject(leftRaw, emptyBag()) };
   const right = { ...emptyBag(), ...asObject(rightRaw, emptyBag()) };
@@ -158,6 +176,7 @@ export function mergeBag(leftRaw, rightRaw) {
     wishlist: alive('wishlist'),
     capsules: alive('capsules'),
     photos: alive('photos').slice(-150),
+    avatars: mergeAvatars(left.avatars, right.avatars),
     deletedIds: [...tombstones].slice(-200),
     ideaVotes: mergeVotes(left.ideaVotes, right.ideaVotes),
     dateNight: (rightNight.updatedAt || 0) >= (leftNight.updatedAt || 0) ? rightNight : leftNight,

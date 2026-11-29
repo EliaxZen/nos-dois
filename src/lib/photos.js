@@ -61,17 +61,17 @@ export function localPhotoUri(id) {
   }
 }
 
-async function compress(asset) {
+async function compress(asset, ladder = LADDER, max = MAX_BYTES) {
   const { ImageManipulator, SaveFormat } = mods.manip;
   const big = Math.max(asset.width || 0, asset.height || 0);
   let bytes;
-  for (const [side, quality] of LADDER) {
+  for (const [side, quality] of ladder) {
     const ctx = ImageManipulator.manipulate(asset.uri);
     if (big > side) ctx.resize((asset.width || 0) >= (asset.height || 0) ? { width: side } : { height: side });
     const ref = await ctx.renderAsync();
     const out = await ref.saveAsync({ compress: quality, format: SaveFormat.JPEG, base64: true });
     bytes = b64ToBytes(out.base64);
-    if (bytes.length <= MAX_BYTES) break;
+    if (bytes.length <= max) break;
   }
   return bytes;
 }
@@ -167,7 +167,7 @@ export function fetchPhoto(code, ref) {
         try {
           const parts = [];
           for (let i = 0; i < (ref.n || 1); i += 1) {
-            const part = await getPhotoChunk(code, ref.id, i);
+            const part = await getPhotoChunk(code, ref.key || ref.id, i);
             if (!part) return null;
             parts.push(part);
           }
@@ -177,6 +177,7 @@ export function fetchPhoto(code, ref) {
             all.set(p, at);
             at += p.length;
           });
+          if (ref.key && all.length < 100) return null; // foto de perfil apagada (sobrescrita com 1 byte)
           return saveLocal(ref.id, all);
         } catch (_error) {
           return null;
@@ -185,4 +186,76 @@ export function fetchPhoto(code, ref) {
     );
   }
   return inflight.get(ref.id);
+}
+
+// Foto de perfil: 1 pedaço (≤40KB) numa chave ESTÁVEL por pessoa. A API não apaga docs, então
+// trocar/remover sobrescreve a mesma chave: avatares ocupam no máximo 2 docs da cota, sempre.
+const AVATAR_LADDER = [
+  [256, 0.7],
+  [256, 0.5],
+  [200, 0.5],
+  [160, 0.4],
+];
+const AVATAR_MAX = 40000;
+const avatarKey = (who) => `avatar-${who}`;
+const avatarRef = (who, photoId) => ({ id: photoId, key: avatarKey(who), n: 1 });
+
+function dropLocal(id) {
+  try {
+    const file = fileFor(id);
+    if (file.exists) file.delete();
+  } catch (_error) {
+    // arquivo preso: só ocupa espaço
+  }
+}
+
+/** Escolhe (recorte quadrado), reduz e sobe. Só depois de subir a referência entra no bag. null = cancelou; lança se falhar. */
+export async function setAvatar(code, who, updateBag) {
+  if (!photosAvailable()) return null;
+  const res = await mods.picker.launchImageLibraryAsync({
+    mediaTypes: ['images'],
+    allowsEditing: true,
+    aspect: [1, 1],
+    quality: 1,
+  });
+  if (res.canceled || !res.assets || !res.assets[0]) return null;
+  const bytes = await compress(res.assets[0], AVATAR_LADDER, AVATAR_MAX);
+  if (bytes.length > AVATAR_MAX) throw new Error('foto grande demais');
+  const id = uid();
+  saveLocal(id, bytes);
+  let prev = null;
+  try {
+    await putPhotoChunk(code, avatarKey(who), 0, bytes);
+    await updateBag((bag) => {
+      const old = bag.avatars && bag.avatars[who];
+      prev = old && old.photoId;
+      return { ...bag, avatars: { ...bag.avatars, [who]: { photoId: id, updatedAt: Date.now() } } };
+    });
+  } catch (error) {
+    dropLocal(id);
+    throw error;
+  }
+  if (prev) dropLocal(prev);
+  return { id };
+}
+
+/** Lápide no bag (propaga e não ressuscita) + sobrescreve o doc da nuvem com 1 byte (não fica foto velha lá). */
+export async function clearAvatar(code, who, updateBag) {
+  let prev = null;
+  await updateBag((bag) => {
+    const old = bag.avatars && bag.avatars[who];
+    prev = old && old.photoId;
+    return { ...bag, avatars: { ...bag.avatars, [who]: { photoId: null, updatedAt: Date.now() } } };
+  });
+  if (prev && photosAvailable()) dropLocal(prev);
+  try {
+    await putPhotoChunk(code, avatarKey(who), 0, new Uint8Array(1));
+  } catch (_error) {
+    // sem rede: a lápide já saiu no bag; o doc velho só fica cifrado lá
+  }
+}
+
+/** Cache por photoId (poll não rebaixa); só baixa quando o id muda. null = ainda não deu. */
+export function fetchAvatar(code, who, photoId) {
+  return fetchPhoto(code, avatarRef(who, photoId));
 }

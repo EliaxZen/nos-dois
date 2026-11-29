@@ -412,6 +412,11 @@ export function AppProvider({ children }) {
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
 
+/** Para componentes que também renderizam fora do provider (ex.: Avatar): null em vez de lançar. */
+export function useOptionalApp() {
+  return useContext(AppContext);
+}
+
 export function useApp() {
   const ctx = useContext(AppContext);
   if (!ctx) throw new Error('useApp fora do provider');
