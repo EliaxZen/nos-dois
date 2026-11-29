@@ -5,7 +5,7 @@ import { hapticSelect } from '../lib/haptics';
 import { dayMeta, nextDays } from '../lib/dates';
 import { colors, radius, space, type } from '../theme';
 import { useLayout } from './layout';
-import { PressableScale } from './motion';
+import { PressableScale, StampOnSelect } from './motion';
 
 export default function WeekStrip({ selected, onSelect, marks = [], weather = {} }) {
   const { tiny, compact, width, pad } = useLayout();
@@ -25,57 +25,58 @@ export default function WeekStrip({ selected, onSelect, marks = [], weather = {}
         const active = selected === day.iso;
         const sky = weather[day.iso];
         return (
-          <PressableScale
-            key={day.iso}
-            center
-            accessibilityRole="button"
-            accessibilityLabel={`${day.isToday ? 'hoje' : day.dow} dia ${day.num}${busy.has(day.iso) ? ', com planos' : ''}`}
-            accessibilityState={{ selected: active }}
-            accessibilityHint="Mostra os planos deste dia"
-            onPress={() => {
-              hapticSelect();
-              onSelect(day.iso);
-            }}
-            style={[
-              styles.chip,
-              { width: chipW },
-              day.isWeekend && !active && styles.weekend,
-              day.isToday && !active && styles.today,
-              active && styles.active,
-            ]}
-          >
-            <Text
+          <StampOnSelect key={day.iso} active={active}>
+            <PressableScale
+              center
+              accessibilityRole="button"
+              accessibilityLabel={`${day.isToday ? 'hoje' : day.dow} dia ${day.num}${busy.has(day.iso) ? ', com planos' : ''}`}
+              accessibilityState={{ selected: active }}
+              accessibilityHint="Mostra os planos deste dia"
+              onPress={() => {
+                hapticSelect();
+                onSelect(day.iso);
+              }}
               style={[
-                styles.dow,
-                tiny && styles.dowTiny,
-                day.isToday && !active && styles.todayInk,
-                active && styles.on,
+                styles.chip,
+                { width: chipW },
+                day.isWeekend && !active && styles.weekend,
+                day.isToday && !active && styles.today,
+                active && styles.active,
               ]}
-              numberOfLines={1}
-              maxFontSizeMultiplier={1.3}
             >
-              {day.isToday ? 'hoje' : day.dow}
-            </Text>
-            <Text
-              style={[styles.num, tiny && styles.numTiny, active && styles.on, styles.tabular]}
-              numberOfLines={1}
-              maxFontSizeMultiplier={1.3}
-            >
-              {day.num}
-            </Text>
-            <View style={styles.iconSlot}>
-              {sky && sky.icon ? (
-                <Ionicons
-                  name={sky.icon}
-                  size={14}
-                  color={active ? colors.gold : colors.teal}
-                  accessibilityElementsHidden
-                  importantForAccessibility="no-hide-descendants"
-                />
-              ) : null}
-            </View>
-            <View style={[styles.mark, busy.has(day.iso) ? (active ? styles.markOn : styles.markBusy) : null]} />
-          </PressableScale>
+              <Text
+                style={[
+                  styles.dow,
+                  tiny && styles.dowTiny,
+                  day.isToday && !active && styles.todayInk,
+                  active && styles.on,
+                ]}
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.3}
+              >
+                {day.isToday ? 'hoje' : day.dow}
+              </Text>
+              <Text
+                style={[styles.num, tiny && styles.numTiny, active && styles.on, styles.tabular]}
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.3}
+              >
+                {day.num}
+              </Text>
+              <View style={styles.iconSlot}>
+                {sky && sky.icon ? (
+                  <Ionicons
+                    name={sky.icon}
+                    size={14}
+                    color={active ? colors.gold : colors.teal}
+                    accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants"
+                  />
+                ) : null}
+              </View>
+              <View style={[styles.mark, busy.has(day.iso) ? (active ? styles.markOn : styles.markBusy) : null]} />
+            </PressableScale>
+          </StampOnSelect>
         );
       })}
     </ScrollView>

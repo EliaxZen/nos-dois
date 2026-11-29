@@ -463,3 +463,22 @@ export function useParallax(factor = 0.25, max = 40) {
   });
   return { onScroll, style };
 }
+
+/** AN-08: dia escolhido dá um "carimbo" (escala curta e volta). Reduced motion = estado final. */
+export function StampOnSelect({ active, children }) {
+  const reduce = useReducedMotion();
+  const scale = useSharedValue(1);
+  useEffect(() => {
+    if (!active || reduce) return undefined;
+    scale.set(
+      withSequence(
+        withTiming(motion.selectPulse, { duration: 90, easing: EASE_OUT }),
+        withTiming(1, { duration: 140, easing: EASE_OUT })
+      )
+    );
+    return () => cancelAnimation(scale);
+  }, [active, reduce, scale]);
+  const anim = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
+  if (reduce) return children;
+  return <Animated.View style={anim}>{children}</Animated.View>;
+}
