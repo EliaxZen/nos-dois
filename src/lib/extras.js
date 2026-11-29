@@ -1,4 +1,5 @@
 import { todayISO } from './dates';
+import { pickIdea } from './ideaCatalog';
 import { citySlug } from './location';
 import { asArray, asObject, fetchJson, runSafeAsync } from './safe';
 
@@ -54,25 +55,6 @@ const WEEKDAY_PT = {
   Friday: 'sexta',
   Saturday: 'sábado',
 };
-
-const LOCAL_IDEAS = [
-  { title: 'Filme e cobertor', indoor: true, rain: true },
-  { title: 'Pizza em casa', indoor: true, rain: true },
-  { title: 'Jantar à luz baixa', indoor: true, rain: true },
-  { title: 'Café da tarde juntos', indoor: true },
-  { title: 'Cozinhar uma receita nova', indoor: true, rain: true },
-  { title: 'Jogo de tabuleiro', indoor: true, rain: true },
-  { title: 'Playlist e dança na sala', indoor: true },
-  { title: 'Passeio no golden hour', outdoor: true, sun: true },
-  { title: 'Parque ou praça', outdoor: true, sun: true, park: true },
-  { title: 'Sorvete na rua', outdoor: true, sun: true },
-  { title: 'Almoço ao ar livre', outdoor: true, sun: true },
-  { title: 'Caminhada leve', outdoor: true },
-  { title: 'Livraria e chocolate quente', indoor: true, rain: true },
-  { title: 'Museu ou exposição', indoor: true, rain: true },
-  { title: 'Pôr do sol na orla', outdoor: true, sun: true, coastal: true },
-  { title: 'Pé na areia', outdoor: true, sun: true, coastal: true },
-];
 
 const extrasCache = { key: '', at: 0, data: null };
 
@@ -206,31 +188,6 @@ function parseQuote(raw) {
     return { text: lines.slice(0, -1).join(' '), author: last.replace(/^[—-]\s*/, '') };
   }
   return { text: lines[0], author: '' };
-}
-
-function pickLocalIdea(day, place, air) {
-  const raining = !!(day && (day.kind === 'rain' || day.kind === 'storm' || (day.rainChance || 0) >= 60));
-  const sunny = !!(day && day.kind === 'sun');
-  const parkBad = !!(air && air.okForPark === false);
-  const coastal = !!(place && place.coastal);
-  const pool = LOCAL_IDEAS.filter((idea) => {
-    if (raining && !idea.indoor) return false;
-    if (idea.coastal && !coastal) return false;
-    if (idea.park && parkBad) return false;
-    if (sunny && idea.rain) return false;
-    return true;
-  });
-  const list = pool.length ? pool : LOCAL_IDEAS.filter((idea) => idea.indoor);
-  const seed = new Date().getDate() + (day && day.kind ? day.kind.length : 0);
-  return list[seed % list.length];
-}
-
-function ideaWhy(day, air) {
-  if (air && air.okForPark === false) return 'Ar pesado hoje: melhor um plano indoor.';
-  if (day && day.kind === 'storm') return 'Trovoada: ideia em casa, sem molhar o rolê.';
-  if (day && (day.kind === 'rain' || (day.rainChance || 0) >= 60)) return 'Chuva no radar: algo quentinho e indoor.';
-  if (day && day.kind === 'sun') return 'Sol combinando: vale um horário bonito na rua.';
-  return 'Uma ideia leve para os dois.';
 }
 
 async function resolvePlace(cityName, prefs) {
@@ -444,30 +401,6 @@ async function fetchQuote() {
   return parseQuote(raw);
 }
 
-async function fetchDateIdea(day) {
-  const raining = !!(day && (day.kind === 'rain' || day.kind === 'storm' || (day.rainChance || 0) >= 60));
-  const data = await fetchJson('https://dateidea.connectorbay.com/v1/tools/', {
-    method: 'POST',
-    timeoutMs: 8000,
-    empty: {},
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({
-      tool: 'date_ideas',
-      arguments: {
-        location_type: raining ? 'indoor' : 'outdoor',
-        budget_tier: 'low',
-        interests: ['food'],
-      },
-    }),
-  });
-  const json = asObject(data);
-  const ideas = asArray(json.ideas || json.results || json.result || (json.data && json.data.ideas));
-  const first = asObject(ideas[0]);
-  const title = first.title || first.name || first.idea || first.category;
-  if (!title) return null;
-  return { title: String(title) };
-}
-
 async function fetchWaves(place) {
   if (!place || !place.coastal) return null;
   const cities = await fetchJson(`https://brasilapi.com.br/api/cptec/v1/cidade/${encodeURIComponent(place.name)}`, {
@@ -621,16 +554,12 @@ export async function loadExtrasProgressive(cityName, prefs, onPart) {
       emit('bridge', { longWeekend });
     })(),
     (async () => {
-      const [remoteIdea, waves] = await Promise.all([
-        runSafeAsync(() => fetchDateIdea(todayWeather), null),
-        runSafeAsync(() => fetchWaves(place), null),
-      ]);
+      const waves = await runSafeAsync(() => fetchWaves(place), null);
       const airForIdea = settled.air;
-      const local = pickLocalIdea(todayWeather, place, airForIdea);
-      const dateIdea = {
-        title: (remoteIdea && remoteIdea.title) || (local && local.title) || 'Um café juntos',
-        why: ideaWhy(todayWeather, airForIdea),
-      };
+      const raining = !!(todayWeather && (todayWeather.kind === 'rain' || todayWeather.kind === 'storm' || (todayWeather.rainChance || 0) >= 60));
+      const indoorOnly = raining || !!(airForIdea && airForIdea.okForPark === false);
+      const picked = pickIdea(iso, { indoorOnly });
+      const dateIdea = { title: picked.title, why: picked.why };
       settled.dateIdea = dateIdea;
       settled.waves = waves;
       emit('idea', { dateIdea, waves });
