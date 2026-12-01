@@ -376,6 +376,8 @@ export function AppProvider({ children }) {
         setEvents([]);
         setBag(emptyBag());
         setPresence({});
+        // avisos agendados do espaço antigo não podem continuar tocando
+        syncNotifications([]).catch(() => {});
       },
       resyncNow: async () => {
         if (!coupleCode) throw new Error('Sem código do casal.');

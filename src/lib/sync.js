@@ -380,7 +380,8 @@ export async function copyCouple(fromCode, toCode) {
     updatedAt: Date.now(),
   };
   await updateLocal(toCode, () => next);
-  await post(toCode, next);
+  // sem subir o doc novo, aposentar o velho deixaria o outro celular sem lugar pra ir
+  if (!(await post(toCode, next))) throw new Error('Sem internet para trocar o código.');
   // as fotos moram em docs derivados do código: sem copiar, o outro celular perderia todas após a troca
   for (const ph of asArray(next.bag.photos)) {
     for (let i = 0; i < (ph.n || 1); i += 1) {

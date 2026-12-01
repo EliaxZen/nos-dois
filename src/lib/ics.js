@@ -4,7 +4,7 @@ import { asArray } from './safe.js';
 function stamp(iso, time) {
   const day = String(iso || '').replace(/-/g, '');
   if (!/^\d{8}$/.test(day)) return null;
-  if (time && /^\d{1,2}:\d{2}$/.test(time)) {
+  if (time && /^([01]?\d|2[0-3]):[0-5]\d$/.test(time)) {
     const [h, m] = time.split(':');
     return `${day}T${String(h).padStart(2, '0')}${m}00`;
   }
@@ -58,7 +58,7 @@ export function eventsToIcs(events, calendarName = 'Nós Dois', now = new Date()
     lines.push(`UID:${uid}`);
     // DTSTAMP é obrigatório; sem ele Outlook/alguns importadores recusam o arquivo
     lines.push(`DTSTAMP:${dtstamp}`);
-    lines.push(event.time ? `DTSTART:${start}` : `DTSTART;VALUE=DATE:${start}`);
+    lines.push(start.includes('T') ? `DTSTART:${start}` : `DTSTART;VALUE=DATE:${start}`);
     if (rrule) lines.push(`RRULE:${rrule}`);
     lines.push(`SUMMARY:${title}`);
     if (desc) lines.push(`DESCRIPTION:${desc}`);

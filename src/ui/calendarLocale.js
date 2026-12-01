@@ -23,6 +23,6 @@ try {
   };
 
   LocaleConfig.defaultLocale = 'pt';
-} catch (error) {
+} catch (_error) {
   // calendário fica em inglês se o locale falhar
 }

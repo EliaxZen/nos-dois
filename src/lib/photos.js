@@ -46,7 +46,7 @@ function fileFor(id) {
 function saveLocal(id, bytes) {
   const file = fileFor(id);
   if (!file.exists) file.create({ overwrite: true });
-  file.write(bytes);
+  file.writeSync(bytes);
   return file.uri;
 }
 

@@ -158,7 +158,7 @@ async function rescheduleAll(events) {
           content: notifContent(job.title, job.body, planExtra(job)),
           trigger:
             waitMs <= 15000
-              ? null
+              ? { channelId: CHANNEL }
               : {
                   type: Notifications.SchedulableTriggerInputTypes.DATE,
                   date: job.when,
@@ -200,7 +200,7 @@ export async function fireRemindersNow(events) {
     try {
       await Notifications.scheduleNotificationAsync({
         content: notifContent(job.title, `${job.body} · tocado agora`),
-        trigger: null,
+        trigger: { channelId: CHANNEL },
       });
       sent += 1;
     } catch (_error) {
@@ -214,7 +214,7 @@ export async function fireRemindersNow(events) {
           'Nós Dois',
           'Teste de aviso neste celular — se você viu isso, as notificações estão liberadas aqui.'
         ),
-        trigger: null,
+        trigger: { channelId: CHANNEL },
       });
       sent = 1;
     } catch (_error) {
@@ -286,7 +286,10 @@ export async function handlePlanAction(response) {
 export async function fireLocalNotice(title, body) {
   if (Platform.OS === 'web') return false;
   try {
-    await Notifications.scheduleNotificationAsync({ content: notifContent(title, body), trigger: null });
+    await Notifications.scheduleNotificationAsync({
+      content: notifContent(title, body),
+      trigger: { channelId: CHANNEL },
+    });
     return true;
   } catch (_error) {
     return false;
@@ -303,7 +306,7 @@ export async function firePartnerPing(fromName) {
         'Nós Dois · toque',
         `${fromName || 'Seu amor'} mandou um toque — abre o cantinho quando puder.`
       ),
-      trigger: null,
+      trigger: { channelId: CHANNEL },
     });
     return true;
   } catch (_error) {

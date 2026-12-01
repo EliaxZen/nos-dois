@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { hapticSelect } from '../lib/haptics';
 import { useApp } from '../context/AppContext';
 import { colors, people, radius, space, type } from '../theme';
@@ -13,14 +13,17 @@ export default function WelcomeScreen() {
   const { ready, chooseWho, who, coupleCode } = useApp();
   const { compact } = useLayout();
   const router = useRouter();
+  const { c } = useLocalSearchParams();
+  // convite (?c=) atravessa a escolha de quem é
+  const pairHref = useMemo(() => (typeof c === 'string' && c ? { pathname: '/pair', params: { c } } : '/pair'), [c]);
   const [departing, setDeparting] = useState(false);
 
   useEffect(() => {
     if (departing || !ready) return undefined;
     if (who && coupleCode) router.replace('/home');
-    else if (who) router.replace('/pair');
+    else if (who) router.replace(pairHref);
     return undefined;
-  }, [ready, who, coupleCode, router, departing]);
+  }, [ready, who, coupleCode, router, departing, pairHref]);
 
   const pick = async (personId) => {
     if (departing) return;
@@ -34,7 +37,7 @@ export default function WelcomeScreen() {
     }
     // Deixa a saída respirar antes do Pair entrar (continuidade).
     setTimeout(() => {
-      router.replace('/pair');
+      router.replace(pairHref);
     }, 220);
   };
 

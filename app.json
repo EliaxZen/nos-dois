@@ -7,11 +7,6 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "scheme": "nosdois",
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#FFF4E0"
-    },
     "ios": {
       "supportsTablet": true,
       "userInterfaceStyle": "light",
@@ -49,7 +44,7 @@
         "expo-notifications",
         {
           "color": "#FF6B57",
-          "defaultChannel": "agenda"
+          "defaultChannel": "agenda-max"
         }
       ],
       [
@@ -94,7 +89,17 @@
           "cameraPermission": false,
           "microphonePermission": false
         }
-      ]
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#FFF4E0"
+        }
+      ],
+      "expo-status-bar"
     ],
     "extra": {
       "router": {

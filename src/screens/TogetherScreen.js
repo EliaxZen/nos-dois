@@ -49,7 +49,7 @@ export default function TogetherScreen() {
       milestones: (prev.milestones || []).map((m) =>
         m && !m.deleted && !isValidISODate(m.date) ? { ...m, deleted: true, updatedAt: Date.now() } : m
       ),
-    }));
+    })).catch(() => {});
   }, [bag.milestones, updateBag]);
 
   const milestone = nextMilestone(bag.milestones, today);

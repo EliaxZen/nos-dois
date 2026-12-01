@@ -30,9 +30,9 @@ export default function PairScreen() {
   useEffect(() => {
     // Antes do boot `who` ainda é null: não redireciona (deep link pra /pair quicava).
     if (!ready) return;
-    if (!who) router.replace('/welcome');
+    if (!who) router.replace(invite ? { pathname: '/welcome', params: { c: invite } } : '/welcome');
     else if (coupleCode && inviteDone) router.replace('/home');
-  }, [ready, who, coupleCode, router, inviteDone]);
+  }, [ready, who, coupleCode, router, inviteDone, invite]);
 
   const run = async (fn) => {
     setError('');

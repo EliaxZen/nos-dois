@@ -1160,6 +1160,35 @@ const cases = [
     }
   }),
 
+  test('DATA-01: trocar chave sem internet falha antes de aposentar o doc velho; ICS com hora ruim vira dia inteiro', async () => {
+    const realFetch = globalThis.fetch;
+    const docs = new Map();
+    let down = false;
+    globalThis.fetch = async (url, opts = {}) => {
+      const id = String(url).split('/').pop();
+      if (down && opts.method === 'POST') throw new Error('network');
+      if (opts.method === 'POST') {
+        docs.set(id, opts.body);
+        return { status: 200, ok: true, text: async () => '{}' };
+      }
+      const snap = docs.get(id);
+      return snap
+        ? { status: 200, ok: true, text: async () => snap }
+        : { status: 404, ok: false, text: async () => '' };
+    };
+    try {
+      await saveEvent('OFF-AAA', { id: 'o1', title: 'x', date: '2026-05-01', updatedAt: 1 });
+      down = true;
+      await assert.rejects(rotateCouple('OFF-AAA', { lateCheckMs: 0 }), /internet/);
+      down = false;
+      assert.ok(!JSON.parse(docs.get('OFFAAA')).moved, 'doc velho segue vivo');
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+    const ics = eventsToIcs([{ id: 'y', date: '2026-11-10', title: 'P', time: 'tarde' }]);
+    assert.ok(ics.includes('DTSTART;VALUE=DATE:20261110'));
+  }),
+
   test('LE-14: pickGeofenceRegions só escolhe plano com lugar, limita e ordena por data', () => {
     const today = todayISO();
     const at = (n) => addDays(today, n);
