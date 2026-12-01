@@ -2,7 +2,7 @@
   "expo": {
     "name": "Nós Dois",
     "slug": "nos-dois",
-    "version": "2.0.1",
+    "version": "2.0.2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -19,7 +19,7 @@
     "android": {
       "userInterfaceStyle": "light",
       "package": "com.eliaserica.nosdois",
-      "versionCode": 7,
+      "versionCode": 8,
       "adaptiveIcon": {
         "backgroundColor": "#FFF4E0",
         "foregroundImage": "./assets/android-icon-foreground.png",
