@@ -1,3 +1,3 @@
 {
-  "exclude": [".agents/", ".tmp-device-audit/", ".tmp-qa/", ".impeccable/", "scripts/_tmp-*"]
+  "exclude": [".agents/", ".claude/", ".tmp-device-audit/", ".tmp-qa/", ".impeccable/", "scripts/_tmp-*"]
 }
