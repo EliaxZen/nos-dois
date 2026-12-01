@@ -14,6 +14,7 @@ import { colors, displayFont } from '../theme';
 import { nosDoisNavigationTheme } from '../theme/navigation';
 import SoftDialogHost from '../ui/SoftDialogHost';
 import { installWebChrome } from '../ui/webChrome';
+import { startApkUpdateChecks } from '../lib/apkUpdate';
 import { startOtaUpdateChecks } from '../lib/otaUpdate';
 import QuickActionsHost from '../lib/quickActions';
 import '../lib/geofence'; // LE-14: define a tarefa de geofence no topo do app (exigência do TaskManager)
@@ -112,7 +113,12 @@ export default function RootLayout() {
     } catch (_error) {
       // ignore
     }
-    return startOtaUpdateChecks();
+    const stopApk = startApkUpdateChecks();
+    const stopOta = startOtaUpdateChecks();
+    return () => {
+      stopApk();
+      if (stopOta) stopOta();
+    };
   }, []);
 
   // sem fonte = títulos caem no fallback; com erro, segue com a fonte do sistema

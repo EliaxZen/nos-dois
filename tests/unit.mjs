@@ -71,6 +71,7 @@ import {
   stampEvent,
 } from '../src/lib/sync.js';
 import { colors, otherPerson, people, personColor, personName } from '../src/theme/index.js';
+import { isNewerVersion } from '../src/lib/version.js';
 
 const results = [];
 
@@ -1215,6 +1216,13 @@ const cases = [
     assert.equal(pickGeofenceRegions(many, today).length, GEO_MAX_REGIONS);
     const daily = pickGeofenceRegions([{ id: 'd', date: today, repeat: 'daily', title: 'D', ...place }], today, { max: 100 });
     assert.ok(daily.length >= 14 && daily.length <= 15, 'série diária cabe só no horizonte');
+  }),
+  test('UP-01: versão do release do GitHub compara número a número', () => {
+    assert.equal(isNewerVersion('v2.0.10', '2.0.9'), true);
+    assert.equal(isNewerVersion('v2.0.1', '2.0.1'), false);
+    assert.equal(isNewerVersion('v2.0.0', '2.0.1'), false);
+    assert.equal(isNewerVersion('2.1', '2.0.9'), true);
+    assert.equal(isNewerVersion('', '2.0.1'), false);
   }),
 ];
 
