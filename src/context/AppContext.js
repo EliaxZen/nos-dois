@@ -41,8 +41,9 @@ const AppContext = createContext(null);
 
 function validCode(raw) {
   const code = normalizeCoupleCode(raw);
-  if (!isStrongCode(code) && code.replace('-', '').length !== 6) {
-    throw new Error('Código incompleto. Cola o link de convite ou o código inteiro.');
+  // só o código forte entra; casal já pareado no curto segue funcionando (não passa por aqui)
+  if (!isStrongCode(code)) {
+    throw new Error('Esse código não vale. Cola o link de convite inteiro.');
   }
   return code;
 }

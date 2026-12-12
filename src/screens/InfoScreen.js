@@ -78,8 +78,8 @@ export default function InfoScreen() {
 
       <Chapter title="Código e sync">
         <P>
-          O código tem 6 caracteres no formato ABC-DEF (sem I, O, 0, 1). Não expira. O documento na nuvem usa o código
-          sem hífen.
+          O convite é um link com um código forte de 26 caracteres (sem I, O, 0, 1). Não expira. Ele é a chave de vocês:
+          a nuvem só guarda um resumo dele, e os dados vão cifrados.
         </P>
         <P>
           A cada ~4 segundos o app puxa mudanças. Merge last-write-wins por updatedAt. Apagar usa tombstone. Sem

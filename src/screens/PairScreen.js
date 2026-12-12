@@ -173,10 +173,7 @@ export default function PairScreen() {
       <FadeIn delay={160}>
         <View style={styles.joinCard}>
           <Text style={styles.joinTitle}>Já tenho o convite</Text>
-          <Text style={styles.joinHint}>
-            Toca no link que {other.name} te mandou, ou cola aqui a mensagem inteira (código antigo ABC-DEF também
-            vale).
-          </Text>
+          <Text style={styles.joinHint}>Toca no link que {other.name} te mandou, ou cola aqui a mensagem inteira.</Text>
           <ThemedTextInput
             value={code}
             onChangeText={(value) => {
