@@ -9,8 +9,8 @@ import EventFormScreen from '../screens/EventFormScreen';
 export default function EventFormRoute() {
   const params = useLocalSearchParams();
   const formKey = useMemo(
-    () => [params.eventId || 'new', params.ideaTitle || '', params.ideaDate || ''].join('|'),
-    [params.eventId, params.ideaTitle, params.ideaDate]
+    () => [params.eventId || 'new', params.copyId || '', params.ideaTitle || '', params.ideaDate || ''].join('|'),
+    [params.eventId, params.copyId, params.ideaTitle, params.ideaDate]
   );
 
   return <EventFormScreen key={formKey} />;

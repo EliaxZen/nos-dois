@@ -36,7 +36,7 @@ function monthLabel(ym) {
 }
 
 /** Foto de uma memória: cache local primeiro, senão baixa da nuvem (tenta de novo a cada 15s até vir). */
-function MemoryPhoto({ code, photo, onRemove }) {
+export function MemoryPhoto({ code, photo, onRemove, big = false }) {
   const [uri, setUri] = useState(null);
   useEffect(() => {
     let alive = true;
@@ -59,7 +59,7 @@ function MemoryPhoto({ code, photo, onRemove }) {
       onLongPress={onRemove}
       accessibilityRole="image"
       accessibilityLabel={`Foto de ${personName(photo.by)}. Segure para remover.`}
-      style={styles.photo}
+      style={[styles.photo, big && styles.photoBig]}
     >
       {uri ? <ExpoImage source={{ uri }} style={styles.photoImg} contentFit="cover" transition={150} /> : null}
     </Pressable>
@@ -197,6 +197,7 @@ const styles = themedStyles(() => ({
     borderColor: colors.ink,
     overflow: 'hidden',
   },
+  photoBig: { width: '100%', height: 200 },
   photoImg: { width: '100%', height: '100%' },
   title: { ...type.body, color: colors.ink },
   meta: { ...type.meta, marginTop: 2 },

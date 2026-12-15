@@ -4,6 +4,7 @@ import { openEventDetail } from '../ui/detailBus';
 export function openEventForm(params = {}) {
   const next = {};
   if (params.eventId) next.eventId = String(params.eventId);
+  if (params.copyId) next.copyId = String(params.copyId);
   if (params.ideaTitle) next.ideaTitle = String(params.ideaTitle);
   if (params.ideaDate) next.ideaDate = String(params.ideaDate);
   router.push({ pathname: '/event-form', params: next });

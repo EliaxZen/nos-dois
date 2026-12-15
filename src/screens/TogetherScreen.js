@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Platform, Share, Text, View } from 'react-native';
+import { Platform, Text, View } from 'react-native';
 import { useApp } from '../context/AppContext';
 import { daysUntil, newCapsule, newList, newMilestone, newWish, nextMilestone } from '../lib/coupleBag';
 import { todayISO, formatLong, isValidISODate, visibleItems } from '../lib/dates';
 import { freeTogetherDays } from '../lib/freeSlots';
-import { eventsToIcs } from '../lib/ics';
+import { shareIcs } from '../lib/icsShare';
 import { openEventForm } from '../lib/navigate';
 import { milestoneToday } from '../lib/seasonTheme';
 import { uid } from '../lib/ids';
@@ -166,24 +166,7 @@ export default function TogetherScreen() {
       await softAlert('Agenda vazia', 'Combina um plano primeiro — aí dá pra exportar.');
       return;
     }
-    const body = eventsToIcs(events);
-    // Web: navegador de desktop não tem Share — baixa o arquivo direto.
-    if (Platform.OS === 'web' && typeof document !== 'undefined') {
-      try {
-        const url = URL.createObjectURL(new Blob([body], { type: 'text/calendar' }));
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = 'nos-dois.ics';
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-        return;
-      } catch (_error) {
-        // cai no Share abaixo
-      }
-    }
-    try {
-      await Share.share({ message: body, title: 'Nós Dois.ics' });
-    } catch (_error) {
+    if (!(await shareIcs(events))) {
       await softAlert('Não exportou', 'Tenta de novo — ou copia a agenda de outro jeito.');
     }
   };

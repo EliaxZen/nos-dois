@@ -132,6 +132,7 @@ export default function EventFormScreen() {
   const calWidth = Math.max(260, Math.min(width, 560) - pad * 2 - 32);
   const params = useLocalSearchParams();
   const eventId = params.eventId ? String(params.eventId) : undefined;
+  const copyId = params.copyId ? String(params.copyId) : undefined;
   const ideaTitle = params.ideaTitle ? String(params.ideaTitle) : undefined;
   const ideaDate = params.ideaDate ? String(params.ideaDate) : undefined;
   const existing = events.find((item) => item.id === eventId);
@@ -142,6 +143,14 @@ export default function EventFormScreen() {
 
   const [form, setForm] = useState(() => {
     const next = buildForm(prefs, existing);
+    // duplicar: parte do plano copiado, sem a identidade dele, numa data nova
+    const source = !existing && copyId ? events.find((item) => item.id === copyId) : null;
+    if (source) {
+      Object.assign(next, buildForm(prefs, source), { date: nextWeekday(0) });
+      ['id', 'createdAt', 'createdBy', 'updatedAt', 'fieldAt', 'fieldStamp', 'occurrenceKey'].forEach((key) => {
+        delete next[key];
+      });
+    }
     if (!existing && ideaTitle) next.title = String(ideaTitle).slice(0, TITLE_MAX);
     if (!existing && ideaDate && /^\d{4}-\d{2}-\d{2}$/.test(String(ideaDate))) next.date = ideaDate;
     return next;

@@ -15,10 +15,13 @@ import { useApp } from '../context/AppContext';
 import { formatLong } from '../lib/dates';
 import { hapticRigid, hapticSelect } from '../lib/haptics';
 import { openEventForm } from '../lib/navigate';
+import { shareIcs } from '../lib/icsShare';
 import { repeatLabel } from '../lib/options';
 import { colors, motion, people, personColor, radius, shadow, space, themedStyles, type } from '../theme';
 import { registerEventDetail } from './detailBus';
+import { MemoryPhoto } from './MemoriesTimeline';
 import { Avatar, Button } from './primitives';
+import { softAlert } from './softDialogBus';
 import { useScheme } from '../theme/scheme';
 
 const CLOSE_DRAG = 120;
@@ -55,7 +58,7 @@ function Row({ icon, label, children }) {
  */
 export default function EventDetailHost() {
   useScheme();
-  const { events } = useApp();
+  const { events, bag, coupleCode } = useApp();
   const { width: W, height: H } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion();
@@ -176,6 +179,7 @@ export default function EventDetailHost() {
   const accent = personColor(item.forWho === 'ambos' ? 'ambos' : item.forWho);
   const whoLabel = item.forWho === 'ambos' ? 'Nós dois' : people[item.forWho]?.name || 'Nós dois';
   const remind = reminders(item);
+  const photos = ((bag && bag.photos) || []).filter((ph) => ph && ph.eventId === item.id && !ph.deleted);
   const repeat = repeatLabel(item);
 
   return (
@@ -235,6 +239,13 @@ export default function EventDetailHost() {
                 {item.comment}
               </Row>
             ) : null}
+            {photos.length ? (
+              <View style={styles.photoList} accessible={false}>
+                {photos.map((ph) => (
+                  <MemoryPhoto key={ph.id} code={coupleCode} photo={ph} onRemove={() => {}} big />
+                ))}
+              </View>
+            ) : null}
             {item.photoLink ? (
               <Row icon="image-outline" label="Foto">
                 {item.photoLink}
@@ -261,6 +272,31 @@ export default function EventDetailHost() {
                 openEventForm({ eventId: item.id });
               }}
             />
+            <View style={styles.secondary}>
+              <Button
+                variant="ghost"
+                label="Duplicar"
+                icon="copy-outline"
+                style={styles.half}
+                onPress={() => {
+                  hapticSelect();
+                  close();
+                  openEventForm({ copyId: item.id });
+                }}
+              />
+              <Button
+                variant="ghost"
+                label="Compartilhar"
+                icon="share-outline"
+                style={styles.half}
+                onPress={async () => {
+                  hapticSelect();
+                  if (!(await shareIcs([{ ...item }], 'plano-nos-dois.ics'))) {
+                    softAlert('Não compartilhou', 'Tenta de novo em alguns segundos.');
+                  }
+                }}
+              />
+            </View>
             <Button variant="ghost" label="Fechar" onPress={close} style={styles.closeBtn} />
           </View>
         </Animated.View>
@@ -300,6 +336,9 @@ const styles = themedStyles(() => ({
   rowLabel: { ...type.caption, color: colors.muted },
   rowText: { ...type.body, color: colors.ink },
   who: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: 2 },
+  photoList: { gap: space.sm },
+  secondary: { flexDirection: 'row', gap: space.sm },
+  half: { flex: 1 },
   actions: { padding: space.lg, gap: space.sm },
   closeBtn: { marginTop: 0 },
 }));
