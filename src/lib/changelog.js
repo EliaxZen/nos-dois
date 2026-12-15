@@ -2,11 +2,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 /** DI-01: novidades mostradas uma vez depois de cada atualização (OTA ou APK). Trocar o id a cada release. */
 export const NEWS = {
-  id: '2.0-ota-7',
+  id: '2.0-ota-8',
   title: 'Novidades no cantinho',
   items: [
-    'No detalhe do plano: Duplicar (cria uma cópia numa data nova) e Compartilhar (manda o plano para o calendário).',
-    'Planos com fotos de lembrança mostram a foto grande no detalhe.',
+    'Segurar um plano abre um menu junto do card: Editar, Duplicar, Compartilhar e Apagar.',
+    'Funciona em qualquer lista de planos, não só na Home.',
   ],
 };
 

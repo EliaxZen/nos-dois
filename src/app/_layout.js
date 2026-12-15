@@ -15,6 +15,7 @@ import { colors, displayFont, setSeasonTone } from '../theme';
 import { resolveSeasonKey } from '../lib/seasonTheme';
 import { nosDoisNavigationTheme } from '../theme/navigation';
 import { loadThemeMode, useScheme } from '../theme/scheme';
+import CardMenuHost from '../ui/CardMenuHost';
 import EventDetailHost from '../ui/EventDetailHost';
 import SoftDialogHost from '../ui/SoftDialogHost';
 import { installWebChrome } from '../ui/webChrome';
@@ -178,6 +179,7 @@ export default function RootLayout() {
                 <RootStack />
               </ErrorBoundary>
               <EventDetailHost />
+              <CardMenuHost />
               <SeasonToneSync />
               <SoftDialogHost />
               <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} backgroundColor={colors.bg} />
