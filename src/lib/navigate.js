@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { openEventDetail } from '../ui/detailBus';
 
 export function openEventForm(params = {}) {
   const next = {};
@@ -6,6 +7,11 @@ export function openEventForm(params = {}) {
   if (params.ideaTitle) next.ideaTitle = String(params.ideaTitle);
   if (params.ideaDate) next.ideaDate = String(params.ideaDate);
   router.push({ pathname: '/event-form', params: next });
+}
+
+/** Toque no card: detalhe em zoom; sem o host montado, cai no formulário. */
+export function viewEvent(item, rect) {
+  if (!openEventDetail(item, rect)) openEventForm({ eventId: item.id });
 }
 
 export function openSettings() {

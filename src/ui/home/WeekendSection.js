@@ -1,7 +1,7 @@
 import React from 'react';
 import { Platform, Text, View } from 'react-native';
 import { formatLong } from '../../lib/dates';
-import { openEventForm } from '../../lib/navigate';
+import { viewEvent } from '../../lib/navigate';
 import { colors, radius, shadow, space, themedStyles, type } from '../../theme';
 import { ListEnter, PressableScale } from '../motion';
 import { EventCard, SectionTitle } from '../primitives';
@@ -49,9 +49,9 @@ export default function WeekendSection({ weekend, weekendItems, forecastDays, se
                   <ListEnter key={item.occurrenceKey} index={index}>
                     <EventCard
                       item={item}
-                      onPress={() => {
+                      onPress={(rect) => {
                         markEventSeen(item.id).catch(() => {});
-                        openEventForm({ eventId: item.id });
+                        viewEvent(item, rect);
                       }}
                     />
                   </ListEnter>
