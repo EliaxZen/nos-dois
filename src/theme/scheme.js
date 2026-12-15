@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { getScheme, setScheme, subscribeScheme } from './colors';
+import { getScheme, getThemeKey, setScheme, subscribeScheme } from './colors';
 
 /**
  * VT-01 — modo do tema, escolhido em cada celular (não sincroniza: cada um usa o seu).
@@ -91,7 +91,8 @@ function subscribeMode(fn) {
 
 /** 'light' | 'dark' — re-renderiza quando o tema troca. Chame no topo de cada tela. */
 export function useScheme() {
-  return useSyncExternalStore(subscribeScheme, getScheme, getScheme);
+  useSyncExternalStore(subscribeScheme, getThemeKey, getThemeKey);
+  return getScheme();
 }
 
 /** Modo escolhido ('auto' | 'light' | 'dark') e o setter, para os Ajustes. */

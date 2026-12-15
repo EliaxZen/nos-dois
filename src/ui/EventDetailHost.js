@@ -276,7 +276,7 @@ const styles = themedStyles(() => ({
   sheet: {
     position: 'absolute',
     overflow: 'hidden',
-    backgroundColor: colors.card,
+    backgroundColor: colors.raised,
     borderWidth: 2,
     borderColor: colors.line,
   },

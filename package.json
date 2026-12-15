@@ -62,6 +62,7 @@
     "setup:windows": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/setup-windows.ps1",
     "ota": "npx eas-cli update --channel production --environment production",
     "test": "node --experimental-detect-module --import ./tests/register.mjs tests/unit.mjs",
+    "audit:contrast": "node --experimental-detect-module scripts/contrast-audit.mjs",
     "lint": "eslint . --ext .js,.jsx",
     "lint:fix": "eslint . --ext .js,.jsx --fix",
     "format": "prettier --write \"src/**/*.{js,jsx,json}\" \"App.js\" \"index.js\" \"app.json\"",

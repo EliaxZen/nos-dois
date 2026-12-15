@@ -9,9 +9,10 @@ import { useFonts } from 'expo-font';
 import { Ionicons } from '@expo/vector-icons';
 import { BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold } from '@expo-google-fonts/bricolage-grotesque';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { AppProvider, useApp } from '../context/AppContext';
+import { AppProvider, useApp, useOptionalApp } from '../context/AppContext';
 import ErrorBoundary from '../ui/ErrorBoundary';
-import { colors, displayFont } from '../theme';
+import { colors, displayFont, setSeasonTone } from '../theme';
+import { resolveSeasonKey } from '../lib/seasonTheme';
 import { nosDoisNavigationTheme } from '../theme/navigation';
 import { loadThemeMode, useScheme } from '../theme/scheme';
 import EventDetailHost from '../ui/EventDetailHost';
@@ -113,6 +114,19 @@ function RootStack() {
   );
 }
 
+/** Papel por estação: a estação do casal (ou a do mês) tinge o fundo e os cards em todas as telas. */
+function SeasonToneSync() {
+  const scheme = useScheme();
+  const app = useOptionalApp();
+  const bag = app && app.bag;
+  const key = resolveSeasonKey(bag && bag.seasonTheme, new Date(), bag && bag.milestones);
+  useEffect(() => {
+    setSeasonTone(key);
+    SystemUI.setBackgroundColorAsync(colors.bg).catch(() => {});
+  }, [key, scheme]);
+  return null;
+}
+
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
     BricolageGrotesque_700Bold,
@@ -163,6 +177,7 @@ export default function RootLayout() {
                 <RootStack />
               </ErrorBoundary>
               <EventDetailHost />
+              <SeasonToneSync />
               <SoftDialogHost />
               <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} backgroundColor={colors.bg} />
             </AppProvider>
