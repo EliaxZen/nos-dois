@@ -113,8 +113,62 @@ export const palettes = {
   },
 };
 
+/**
+ * Papel por estação: só as superfícies (fundo, cards, `soft`) ganham o matiz da estação; tinta, bordas e as
+ * cores de cada pessoa não mudam. Neutros com pouco croma no matiz da estação, sem sair do L do papel de base.
+ * Contraste conferido por `npm run audit:contrast`.
+ */
+export const SEASON_PAPER = {
+  summer: {
+    light: { bg: '#FFF2DA', soft: '#FFF8E8' },
+    dark: { bg: '#1A1510', card: '#261E16', soft: '#211B14' },
+  },
+  autumn: {
+    light: { bg: '#FBEAD3', soft: '#FDF2E3' },
+    dark: { bg: '#1A130E', card: '#281C14', soft: '#221812' },
+  },
+  winter: {
+    light: { bg: '#EDF0FB', soft: '#F5F7FD' },
+    dark: { bg: '#12151D', card: '#1B2030', soft: '#171B27' },
+  },
+  spring: {
+    light: { bg: '#F4F4E3', soft: '#F9FAEE' },
+    dark: { bg: '#131811', card: '#1C241A', soft: '#182016' },
+  },
+  anniversary: {
+    light: { bg: '#FBEDF1', soft: '#FDF4F7' },
+    dark: { bg: '#1A1319', card: '#271B26', soft: '#211622' },
+  },
+};
+
 let current = 'light';
+let toneKey = '';
 const listeners = new Set();
+
+/** Paleta efetiva (base + papel da estação) — usada pelos getters e pela auditoria. */
+export function paletteFor(scheme, tone = '') {
+  const paper = tone && SEASON_PAPER[tone] ? SEASON_PAPER[tone][scheme] : null;
+  return paper ? { ...palettes[scheme], ...paper } : palettes[scheme];
+}
+
+/** Chave que muda quando o tema OU a estação muda (re-render e cache de estilos). */
+export function getThemeKey() {
+  return `${current}|${toneKey}`;
+}
+
+/** Estação que tinge o papel ('' = papel de base). */
+export function setSeasonTone(next) {
+  const key = next && SEASON_PAPER[next] ? next : '';
+  if (key === toneKey) return;
+  toneKey = key;
+  listeners.forEach((fn) => {
+    try {
+      fn(current);
+    } catch (_error) {
+      // um ouvinte quebrado não derruba a troca
+    }
+  });
+}
 
 /** 'light' | 'dark' — o tema que está pintando a tela agora. */
 export function getScheme() {
@@ -144,7 +198,7 @@ export const colors = {};
 Object.keys(palettes.light).forEach((key) => {
   Object.defineProperty(colors, key, {
     enumerable: true,
-    get: () => palettes[current][key],
+    get: () => paletteFor(current, toneKey)[key],
   });
 });
 
@@ -165,8 +219,9 @@ export function solidOf(color) {
 export function themedStyles(factory) {
   const cache = {};
   const sheet = () => {
-    if (!cache[current]) cache[current] = factory();
-    return cache[current];
+    const id = getThemeKey();
+    if (!cache[id]) cache[id] = factory();
+    return cache[id];
   };
   return new Proxy(
     {},

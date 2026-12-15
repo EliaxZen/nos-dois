@@ -1,5 +1,5 @@
 // Auditoria WCAG das paletas: node --experimental-detect-module scripts/contrast-audit.mjs
-import { palettes } from '../src/theme/colors.js';
+import { palettes, paletteFor, SEASON_PAPER } from '../src/theme/colors.js';
 
 function rgba(c) {
   const m = String(c).match(/rgba?\(([^)]+)\)/);
@@ -49,12 +49,19 @@ rules.push(['line', 'card', 3, 'borda sobre card']);
 
 const fails = [];
 let total = 0;
-for (const scheme of ['light', 'dark']) {
-  const p = palettes[scheme];
-  for (const [fg, bg, min, what] of rules) {
-    total += 1;
-    const r = ratio(p[fg], p[bg]);
-    if (r < min) fails.push(`${scheme}: ${what} — ${fg} ${p[fg]} sobre ${bg} ${p[bg]} = ${r.toFixed(2)} (< ${min})`);
+// base + o papel de cada estação (mesmas regras sobre as superfícies tingidas)
+for (const tone of ['', ...Object.keys(SEASON_PAPER)]) {
+  for (const scheme of ['light', 'dark']) {
+    const p = paletteFor(scheme, tone);
+    for (const [fg, bg, min, what] of rules) {
+      total += 1;
+      const r = ratio(p[fg], p[bg]);
+      if (r < min) {
+        fails.push(
+          `${scheme}/${tone || 'base'}: ${what} — ${fg} ${p[fg]} sobre ${bg} ${p[bg]} = ${r.toFixed(2)} (< ${min})`
+        );
+      }
+    }
   }
 }
 console.log(`${total - fails.length}/${total} pares OK`);
