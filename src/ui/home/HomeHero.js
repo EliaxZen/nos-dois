@@ -4,7 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { hapticSelect } from '../../lib/haptics';
 import { codeFingerprint, isStrongCode } from '../../lib/ids';
-import { openInfo, openSettings, openTogether } from '../../lib/navigate';
+import { openInfo, openPlans, openSettings, openTogether } from '../../lib/navigate';
 import { colors, greeting, personName, radius, shadow, space, themedStyles, type } from '../../theme';
 import { QuoteLoader } from '../CuteLoaders';
 import { FadeIn } from '../motion';
@@ -80,6 +80,13 @@ export default function HomeHero({ who, compact, season, quotePending, softLine,
               label="Informações"
               hint="Abre o guia do Nós Dois"
               onPress={openInfo}
+            />
+            <HeroIconButton
+              icon="albums-outline"
+              bg={colors.peach}
+              label="Nossos planos"
+              hint="Tudo o que vocês já combinaram"
+              onPress={openPlans}
             />
             <HeroIconButton
               icon="sparkles-outline"

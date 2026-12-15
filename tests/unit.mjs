@@ -17,6 +17,7 @@ import {
   visibleItems,
   weekendPair,
 } from '../src/lib/dates.js';
+import { flattenSections, groupPlans } from '../src/lib/plansList.js';
 import { CITIES, describeWeather, loadExtras, planTip } from '../src/lib/extras.js';
 import {
   codeFromInvite,
@@ -802,6 +803,54 @@ const cases = [
     assert.equal(resolveScheme('dark', new Date(2026, 11, 14, 12)), 'dark');
     assert.equal(resolveScheme('light', new Date(2026, 11, 14, 23)), 'light');
     assert.equal(resolveScheme('qualquer', new Date(2026, 11, 14, 12)), 'light');
+  }),
+
+  test('PL-01: Nossos planos — filtros, mês, busca sem acento e ordem estável', () => {
+    const ev = (id, date, title, extra = {}) => ({ id, date, title, ...extra });
+    const list = [
+      ev('a', '2026-12-20', 'Jantar japonês', { time: '20:00' }),
+      ev('b', '2026-11-02', 'Cinema', { place: 'Shopping São Paulo' }),
+      ev('c', '2026-12-14', 'Hoje é dia'),
+      ev('d', '2027-01-05', 'Viagem'),
+      ev('e', '2026-12-20', 'Café', { time: '09:00' }),
+      { id: 'x' },
+      null,
+    ];
+    const today = '2026-12-14';
+    const up = groupPlans(list, { filter: 'upcoming', today });
+    assert.deepEqual(
+      up.map((s) => [s.key, s.data.map((e) => e.id)]),
+      [
+        ['2026-12', ['c', 'e', 'a']],
+        ['2027-01', ['d']],
+      ]
+    );
+    assert.equal(up[0].title, 'dezembro de 2026');
+    const past = groupPlans(list, { filter: 'past', today });
+    assert.deepEqual(
+      past.map((s) => s.data.map((e) => e.id)),
+      [['b']]
+    );
+    const all = groupPlans(list, { filter: 'all', today });
+    assert.deepEqual(
+      all.map((s) => s.key),
+      ['2027-01', '2026-12', '2026-11']
+    );
+    assert.deepEqual(
+      groupPlans(list, { filter: 'all', today, query: 'JANTAR' })[0].data.map((e) => e.id),
+      ['a']
+    );
+    assert.deepEqual(
+      groupPlans(list, { filter: 'all', today, query: 'sao paulo' })[0].data.map((e) => e.id),
+      ['b']
+    );
+    assert.deepEqual(groupPlans(null, { today }), []);
+    const rows = flattenSections(up);
+    assert.deepEqual(
+      rows.map((r) => r.type),
+      ['header', 'item', 'item', 'item', 'header', 'item']
+    );
+    assert.equal(new Set(rows.map((r) => r.key)).size, rows.length);
   }),
 
   test('VT-01: cores, texto e estilos acompanham o tema ativo', () => {
