@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Redirect } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useApp } from '../context/AppContext';
-import { colors, space, type } from '../theme';
+import { colors, space, themedStyles, type } from '../theme';
 import { HeartLoader } from '../ui/motion';
 import { CoupleAvatars } from '../ui/primitives';
+import { useScheme } from '../theme/scheme';
 
 function BootScreen() {
   return (
@@ -21,7 +22,7 @@ function BootScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   wrap: {
     flex: 1,
     backgroundColor: colors.bg,
@@ -50,9 +51,10 @@ const styles = StyleSheet.create({
   },
   title: { ...type.section, marginTop: space.lg, textAlign: 'center' },
   text: { ...type.bodyMuted, marginTop: space.xs, textAlign: 'center' },
-});
+}));
 
 export default function Gate() {
+  useScheme(); // re-pinta a tela quando o tema claro/escuro troca
   const { ready, who, coupleCode } = useApp();
   const [minWait, setMinWait] = useState(true);
 

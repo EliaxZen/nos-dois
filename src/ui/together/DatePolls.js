@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { newDatePoll, pollEventId, pollMatches } from '../../lib/datePolls';
 import { formatLong, isValidISODate, visibleItems } from '../../lib/dates';
 import { freeTogetherDays } from '../../lib/freeSlots';
-import { colors, otherPerson, personName, radius, space, type } from '../../theme';
+import { colors, otherPerson, personName, radius, space, themedStyles, type } from '../../theme';
 import ThemedTextInput from '../ThemedTextInput';
 import { Celebrate } from '../motion';
 import { Button, Chip, ChipRow, SettingBlock } from '../primitives';
@@ -167,7 +167,7 @@ export default function DatePolls({ who, bag, updateBag, events, upsertEvent, to
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   gap: { marginTop: space.sm },
   step: { ...type.label, marginTop: space.md, marginBottom: space.xs, color: colors.muted },
   meta: { ...type.meta, marginTop: 2 },
@@ -183,4 +183,4 @@ const styles = StyleSheet.create({
   },
   optBoth: { backgroundColor: colors.okSoft },
   optText: { ...type.label },
-});
+}));

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { nextQuizQuestion, quizResults, quizWaiting } from '../../lib/quiz';
-import { colors, otherPerson, space, type } from '../../theme';
+import { colors, otherPerson, space, themedStyles, type } from '../../theme';
 import { Button, Chip, ChipRow, SettingBlock } from '../primitives';
 import { softAlert } from '../softDialogBus';
 
@@ -85,11 +85,11 @@ export default function QuizCard({ who, bag, updateBag }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   q: { ...type.section, marginTop: space.sm },
   step: { ...type.label, marginTop: space.md, marginBottom: space.xs, color: colors.muted },
   gap: { marginTop: space.md },
   meta: { ...type.meta, marginTop: space.sm },
   result: { marginTop: space.md, paddingTop: space.sm, borderTopWidth: 2, borderTopColor: colors.line },
   resultQ: { ...type.label },
-});
+}));

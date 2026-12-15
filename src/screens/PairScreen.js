@@ -1,18 +1,20 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Share, StyleSheet, Text, View } from 'react-native';
+import { Share, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useApp } from '../context/AppContext';
 import { codeFingerprint, formatCoupleCode } from '../lib/ids';
 import { explainCoupleCode, explainPairNetworkError, inviteMessage } from '../lib/pairCode';
-import { colors, otherPerson, personName, radius, space, type } from '../theme';
+import { colors, hardShadow, otherPerson, palettes, personName, radius, space, themedStyles, type } from '../theme';
 import { Screen, useLayout } from '../ui/layout';
 import ThemedTextInput from '../ui/ThemedTextInput';
 import { FadeIn } from '../ui/motion';
 import { softAlert } from '../ui/softDialogBus';
 import { Avatar, Button, CoupleAvatars } from '../ui/primitives';
+import { useScheme } from '../theme/scheme';
 
 export default function PairScreen() {
+  useScheme(); // re-pinta a tela quando o tema claro/escuro troca
   const { ready, who, coupleCode, prepareCouple, commitCouple, joinCouple, acceptInvite, chooseWho } = useApp();
   const params = useLocalSearchParams();
   const invite = typeof params.c === 'string' ? params.c : '';
@@ -228,16 +230,19 @@ export default function PairScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   top: { paddingTop: space.xxl, paddingBottom: space.xl },
   shareTop: { paddingTop: space.xxl, paddingBottom: space.lg },
   hello: { ...type.label, color: colors.roseDark, marginTop: space.lg },
   title: { ...type.title, marginTop: space.sm },
   sub: { ...type.bodyMuted, marginTop: space.sm, maxWidth: 360 },
+  // bloco do código: sempre escuro (como um cartão), sombra coral
   codeBox: {
-    backgroundColor: colors.ink,
+    backgroundColor: colors.codeBg,
+    borderWidth: 2,
+    borderColor: colors.line,
     borderRadius: radius.xl,
-    boxShadow: '6px 6px 0px #FF6B57',
+    boxShadow: hardShadow(6, colors.rose),
     marginRight: 6,
     paddingVertical: space.xl,
     paddingHorizontal: space.lg,
@@ -246,7 +251,7 @@ const styles = StyleSheet.create({
   code: { ...type.code, color: colors.gold, textAlign: 'center' },
   codeStrong: { fontSize: 22, lineHeight: 30, letterSpacing: 1 },
   codeCompact: { fontSize: 18, lineHeight: 26, letterSpacing: 0.5 },
-  codeHint: { ...type.meta, marginTop: space.sm, color: colors.okSoft, textAlign: 'center' },
+  codeHint: { ...type.meta, marginTop: space.sm, color: palettes.light.okSoft, textAlign: 'center' },
   joinCard: {
     marginTop: space.xl,
     backgroundColor: colors.card,
@@ -258,4 +263,4 @@ const styles = StyleSheet.create({
   joinTitle: { ...type.section },
   joinHint: { ...type.meta, marginTop: space.xs, marginBottom: space.md },
   error: { ...type.label, marginTop: space.md, color: colors.danger },
-});
+}));

@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { dailyStreak } from '../../lib/coupleBag';
 import { answeredHistory, QUESTION_DECKS, questionOfDay } from '../../lib/dailyQuestions';
 import { formatLong } from '../../lib/dates';
-import { colors, otherPerson, personColor, personName, radius, space, type } from '../../theme';
+import { colors, otherPerson, personColor, personName, radius, space, themedStyles, type } from '../../theme';
 import ThemedTextInput from '../ThemedTextInput';
 import { Celebrate } from '../motion';
 import { Button, Chip, ChipRow, SettingBlock } from '../primitives';
@@ -129,7 +129,7 @@ export default function DailyQuestion({ who, bag, updateBag, today }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   meta: { ...type.meta, marginTop: space.sm },
   streak: { ...type.label, color: colors.ink, marginTop: space.sm },
   reveal: { ...type.body, marginTop: space.sm, color: colors.roseDark, fontWeight: '600' },
@@ -156,4 +156,4 @@ const styles = StyleSheet.create({
   },
   sideWho: { ...type.caption },
   sideText: { ...type.body, marginTop: 2 },
-});
+}));

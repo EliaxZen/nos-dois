@@ -1,8 +1,8 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { formatLong } from '../../lib/dates';
 import { openEventForm } from '../../lib/navigate';
-import { colors, space, type } from '../../theme';
+import { colors, space, themedStyles, type } from '../../theme';
 import { ListEnter } from '../motion';
 import { EventCard, SectionTitle } from '../primitives';
 
@@ -38,8 +38,8 @@ export default function LaterSection({ later, laterShown, laterHidden, markEvent
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   dayBlock: { marginBottom: space.sm },
   dayLabel: { ...type.label, color: colors.ink, flexShrink: 1 },
   moreLater: { ...type.meta, marginBottom: space.lg, fontWeight: '600' },
-});
+}));

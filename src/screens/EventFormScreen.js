@@ -5,8 +5,9 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useApp } from '../context/AppContext';
 import { addDays, isValidISODate, nextWeekday, todayISO } from '../lib/dates';
 import { geocodePlace } from '../lib/location';
+import { hapticSuccess } from '../lib/haptics';
 import { REPEAT_OPTIONS, normalizeRepeat } from '../lib/options';
-import { colors, personName, radius, space, type } from '../theme';
+import { colors, personName, radius, space, themedStyles, type } from '../theme';
 import '../ui/calendarLocale';
 import { Screen, useLayout } from '../ui/layout';
 import { FadeIn, Shimmer } from '../ui/motion';
@@ -15,6 +16,7 @@ import NativeSwitchRow from '../ui/NativeSwitchRow';
 import ThemedTextInput from '../ui/ThemedTextInput';
 import { Button, Chip, ChipRow } from '../ui/primitives';
 import { softAlert, softConfirm } from '../ui/softDialogBus';
+import { useScheme } from '../theme/scheme';
 
 const TITLE_MAX = 120;
 const NOTES_MAX = 500;
@@ -124,6 +126,7 @@ function FieldError({ message }) {
 }
 
 export default function EventFormScreen() {
+  const scheme = useScheme(); // re-pinta a tela quando o tema claro/escuro troca
   const { ready, events, upsertEvent, deleteEvent, who, saving, prefs, synced, bag, markEventSeen } = useApp();
   const { width, pad, compact } = useLayout();
   const calWidth = Math.max(260, Math.min(width, 560) - pad * 2 - 32);
@@ -237,6 +240,7 @@ export default function EventFormScreen() {
           'Sem internet agora — quando voltar, o outro celular vê o plano também.'
         );
       }
+      hapticSuccess();
       leaveForm();
     } catch (error) {
       setFormError((error && error.message) || 'Não salvou. Tenta de novo em alguns segundos.');
@@ -357,26 +361,27 @@ export default function EventFormScreen() {
         <FieldError message={errors.date} />
         <View style={styles.calendarWrap}>
           <Calendar
+            key={scheme}
             current={form.date}
             onDayPress={(day) => {
               if (day && day.dateString) set('date', day.dateString);
             }}
             markedDates={{
-              [form.date]: { selected: true, selectedColor: colors.roseDark },
+              [form.date]: { selected: true, selectedColor: colors.roseSolid, selectedTextColor: colors.white },
             }}
             theme={{
               backgroundColor: colors.card,
               calendarBackground: colors.card,
               selectedDayBackgroundColor: colors.ink,
-              selectedDayTextColor: colors.white,
+              selectedDayTextColor: colors.inkOn,
               todayTextColor: colors.roseDark,
               arrowColor: colors.roseDark,
               monthTextColor: colors.ink,
               textSectionTitleColor: colors.muted,
               dayTextColor: colors.ink,
-              textDisabledColor: colors.border,
+              textDisabledColor: colors.disabledInk,
               dotColor: colors.roseDark,
-              selectedDotColor: colors.white,
+              selectedDotColor: colors.inkOn,
               indicatorColor: colors.rose,
               textDayFontSize: compact ? 14 : 16,
               textDayHeaderFontSize: compact ? 11 : 13,
@@ -595,7 +600,7 @@ export default function EventFormScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   title: { ...type.title, marginTop: space.sm },
   lead: { ...type.bodyMuted, marginTop: space.sm, marginBottom: space.sm },
   offlineBanner: {
@@ -649,4 +654,4 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
   },
   calendar: { width: '100%' },
-});
+}));

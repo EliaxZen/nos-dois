@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, RefreshControl, StyleSheet, View } from 'react-native';
+import { Platform, RefreshControl, View } from 'react-native';
 import Animated from 'react-native-reanimated';
-import { hapticTap } from '../lib/haptics';
+import { hapticSuccess, hapticTap } from '../lib/haptics';
 import { useApp } from '../context/AppContext';
 import { formatLong, getWeekendISOs, todayISO, visibleItems } from '../lib/dates';
 import {
@@ -17,10 +17,10 @@ import { daysUntil, nextMilestone } from '../lib/coupleBag';
 import { freeTogetherDays } from '../lib/freeSlots';
 import { onThisDay } from '../lib/memories';
 import { NEWS, newsMessage, takeUnseenNews } from '../lib/changelog';
-import { softDialog } from '../ui/softDialogBus';
+import { softAlert, softConfirm, softDialog } from '../ui/softDialogBus';
+import SwipeRow from '../ui/SwipeRow';
 import { openEventForm } from '../lib/navigate';
-import { seasonAccent } from '../lib/seasonTheme';
-import { colors, greetingAside } from '../theme';
+import { colors, greetingAside, themedStyles } from '../theme';
 import { WeatherLoader } from '../ui/CuteLoaders';
 import { Screen, useLayout } from '../ui/layout';
 import { FadeIn, ListEnter, useParallax } from '../ui/motion';
@@ -32,11 +32,60 @@ import LaterSection from '../ui/home/LaterSection';
 import WeekendSection from '../ui/home/WeekendSection';
 import TodayExtras from '../ui/TodayExtras';
 import DayPicker from '../ui/DayPicker';
+import { useScheme } from '../theme/scheme';
+import { useSeason } from '../ui/useSeason';
 
 const LATER_CAP = 3;
 
 export default function HomeScreen() {
-  const { who, events, coupleCode, presenceLabel, city, prefs, resyncNow, bag, updateBag, markEventSeen } = useApp();
+  useScheme(); // re-pinta a tela quando o tema claro/escuro troca
+  const { who, events, coupleCode, presenceLabel, city, prefs, resyncNow, bag, updateBag, markEventSeen, deleteEvent } =
+    useApp();
+
+  const editItem = useCallback(
+    (item) => {
+      markEventSeen(item.id).catch(() => {});
+      openEventForm({ eventId: item.id });
+    },
+    [markEventSeen]
+  );
+
+  // arrastar ou long-press → apagar: mesma confirmação do formulário
+  const removeItem = useCallback(
+    async (item) => {
+      const choice = await softConfirm(
+        'Apagar este plano?',
+        'Os dois deixam de ver ele na agenda. Dá para criar de novo depois — sem drama.',
+        { confirmLabel: 'Apagar plano', cancelLabel: 'Manter', destructive: true }
+      );
+      if (choice !== 'confirm') return;
+      try {
+        await deleteEvent(item.id);
+        hapticSuccess();
+      } catch (error) {
+        softAlert('Não apagou', (error && error.message) || 'Tenta de novo em alguns segundos.');
+      }
+    },
+    [deleteEvent]
+  );
+
+  // long-press: o card levanta e abre um menu rápido
+  const itemMenu = useCallback(
+    async (item) => {
+      const choice = await softDialog({
+        title: item.title || 'Plano',
+        message: [item.time, item.place].filter(Boolean).join(' · ') || undefined,
+        buttons: [
+          { id: 'edit', label: 'Editar', role: 'primary' },
+          { id: 'delete', label: 'Apagar', role: 'destructive' },
+          { id: 'cancel', label: 'Fechar', role: 'cancel' },
+        ],
+      });
+      if (choice === 'edit') editItem(item);
+      if (choice === 'delete') removeItem(item);
+    },
+    [editItem, removeItem]
+  );
   const { compact, tiny, fabClear, bottomSafe, webPhone, isWeb } = useLayout();
   const extrasGen = useRef(0);
   const [refreshing, setRefreshing] = useState(false);
@@ -170,7 +219,7 @@ export default function HomeScreen() {
       (extras.todayBr && extras.todayBr.line) ||
       aside ||
       null;
-  const season = seasonAccent(bag && bag.seasonTheme);
+  const season = useSeason();
   const milestone = nextMilestone(bag && bag.milestones, todayISO());
   const until = milestone ? daysUntil(milestone.date, todayISO()) : null;
   const untilLabel =
@@ -283,13 +332,9 @@ export default function HomeScreen() {
             <View accessibilityRole="list">
               {selectedItems.map((item, index) => (
                 <ListEnter key={item.occurrenceKey} index={index}>
-                  <EventCard
-                    item={item}
-                    onPress={() => {
-                      markEventSeen(item.id).catch(() => {});
-                      openEventForm({ eventId: item.id });
-                    }}
-                  />
+                  <SwipeRow onEdit={() => editItem(item)} onDelete={() => removeItem(item)}>
+                    <EventCard item={item} onPress={() => editItem(item)} onLongPress={() => itemMenu(item)} />
+                  </SwipeRow>
                 </ListEnter>
               ))}
             </View>
@@ -366,6 +411,6 @@ export default function HomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   fabWrap: { position: 'absolute', zIndex: 20 },
-});
+}));

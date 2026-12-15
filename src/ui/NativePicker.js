@@ -1,6 +1,6 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { colors, space, type } from '../theme';
+import { Text, View } from 'react-native';
+import { colors, space, themedStyles, type } from '../theme';
 import { Chip, ChipRow } from './primitives';
 
 /**
@@ -27,9 +27,9 @@ export default function NativePicker({ label, selectedValue, onValueChange, opti
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   wrap: { marginTop: space.lg },
   label: { ...type.label, color: colors.ink, marginBottom: space.xs },
   hint: { ...type.meta, marginBottom: space.sm },
   chips: { marginTop: space.xs },
-});
+}));

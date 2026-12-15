@@ -1,9 +1,10 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, radius, space, type } from '../theme';
+import { colors, radius, space, themedStyles, type } from '../theme';
 import { Screen } from '../ui/layout';
 import { FadeIn } from '../ui/motion';
 import { CoupleAvatars } from '../ui/primitives';
+import { useScheme } from '../theme/scheme';
 
 function Chapter({ title, children }) {
   return (
@@ -33,6 +34,7 @@ function Note({ children }) {
 }
 
 export default function InfoScreen() {
+  useScheme(); // re-pinta a tela quando o tema claro/escuro troca
   return (
     <Screen scroll>
       <FadeIn>
@@ -142,7 +144,7 @@ export default function InfoScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   masthead: {
     marginTop: space.sm,
     paddingBottom: space.lg,
@@ -179,4 +181,4 @@ const styles = StyleSheet.create({
   },
   noteText: { ...type.meta, color: colors.ink },
   foot: { ...type.meta, marginTop: space.xxl, marginBottom: space.lg },
-});
+}));

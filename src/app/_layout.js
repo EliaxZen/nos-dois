@@ -1,9 +1,10 @@
-import 'react-native-gesture-handler';
-import React, { useEffect } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import React, { useEffect, useState } from 'react';
 import { Appearance, Platform } from 'react-native';
 import { ThemeProvider } from '@react-navigation/native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import * as SystemUI from 'expo-system-ui';
 import { useFonts } from 'expo-font';
 import { Ionicons } from '@expo/vector-icons';
 import { BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold } from '@expo-google-fonts/bricolage-grotesque';
@@ -12,6 +13,7 @@ import { AppProvider, useApp } from '../context/AppContext';
 import ErrorBoundary from '../ui/ErrorBoundary';
 import { colors, displayFont } from '../theme';
 import { nosDoisNavigationTheme } from '../theme/navigation';
+import { loadThemeMode, useScheme } from '../theme/scheme';
 import SoftDialogHost from '../ui/SoftDialogHost';
 import { installWebChrome } from '../ui/webChrome';
 import { startApkUpdateChecks } from '../lib/apkUpdate';
@@ -31,8 +33,8 @@ try {
   // RN antigo / web
 }
 
-/** iOS: formSheet; Android: card com header (Back confiável no Expo Go). */
-const eventFormOptions =
+/** iOS: formSheet; Android: card com header (Back confiável no Expo Go). Cores no tema ativo. */
+const eventFormOptions = () =>
   Platform.OS === 'ios'
     ? {
         title: '',
@@ -49,11 +51,20 @@ const eventFormOptions =
         presentation: 'card',
         headerShown: true,
         contentStyle: { backgroundColor: colors.bg },
-        animation: 'slide_from_right',
+        // sobe de baixo como uma folha (Combinar é uma tarefa, não um "entrar")
+        animation: 'slide_from_bottom',
+        gestureEnabled: true,
       };
 
-/** AN-01: telas de "entrar" deslizam da direita (direção clara de ida/volta); o sistema respeita "remover animações". */
-const drillIn = { animation: 'slide_from_right', animationDuration: 260 };
+/**
+ * AN-01: telas de "entrar" no estilo do iPhone. iOS: push nativo (a tela de trás recua com parallax)
+ * e voltar arrastando de qualquer ponto da tela. Android: a mesma transição do iOS ('ios_from_right').
+ * O sistema respeita "remover animações".
+ */
+const drillIn =
+  Platform.OS === 'ios'
+    ? { animation: 'default', gestureEnabled: true, fullScreenGestureEnabled: true }
+    : { animation: 'ios_from_right', gestureEnabled: true };
 
 export const unstable_settings = {
   anchor: 'index',
@@ -62,6 +73,7 @@ export const unstable_settings = {
 /** Telas do casal só abrem pareadas; deep link sem par cai no index (Gate). */
 function RootStack() {
   const { ready, who, coupleCode, nudgePartner } = useApp();
+  useScheme(); // cabeçalhos e fundo das telas trocam junto com o tema
   // Durante o boot deixa passar: as telas esperam `ready` e o deep link não se perde.
   const paired = !ready || (!!who && !!coupleCode);
 
@@ -91,7 +103,7 @@ function RootStack() {
         <Stack.Screen name="info" options={{ title: 'Sobre', headerShown: true, ...drillIn }} />
         <Stack.Protected guard={paired}>
           <Stack.Screen name="home" options={{ headerShown: false, animation: 'fade' }} />
-          <Stack.Screen name="event-form" options={eventFormOptions} />
+          <Stack.Screen name="event-form" options={eventFormOptions()} />
           <Stack.Screen name="settings" options={{ title: 'Ajustes', headerShown: true, ...drillIn }} />
           <Stack.Screen name="together" options={{ title: 'Cantinho+', headerShown: true, ...drillIn }} />
         </Stack.Protected>
@@ -107,6 +119,22 @@ export default function RootLayout() {
     // sem preload, os ícones aparecem como quadrados vazios no primeiro paint (web)
     ...Ionicons.font,
   });
+  const scheme = useScheme();
+  // VT-01: lê o modo claro/escuro salvo antes do primeiro paint (sem piscar o tema errado)
+  const [themeReady, setThemeReady] = useState(false);
+  // fundo da janela nativa (aparece atrás das transições e do teclado) acompanha o tema
+  useEffect(() => {
+    SystemUI.setBackgroundColorAsync(colors.bg).catch(() => {});
+  }, [scheme]);
+  useEffect(() => {
+    let alive = true;
+    loadThemeMode().finally(() => {
+      if (alive) setThemeReady(true);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
   useEffect(() => {
     try {
       Appearance.setColorScheme('light');
@@ -122,21 +150,23 @@ export default function RootLayout() {
   }, []);
 
   // sem fonte = títulos caem no fallback; com erro, segue com a fonte do sistema
-  if (!fontsLoaded && !fontError) return null;
+  if ((!fontsLoaded && !fontError) || !themeReady) return null;
 
   return (
-    <ErrorBoundary>
-      <SafeAreaProvider>
-        <ThemeProvider value={nosDoisNavigationTheme}>
-          <AppProvider>
-            <ErrorBoundary>
-              <RootStack />
-            </ErrorBoundary>
-            <SoftDialogHost />
-            <StatusBar style="dark" backgroundColor={colors.bg} />
-          </AppProvider>
-        </ThemeProvider>
-      </SafeAreaProvider>
-    </ErrorBoundary>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ErrorBoundary>
+        <SafeAreaProvider>
+          <ThemeProvider value={nosDoisNavigationTheme(scheme)}>
+            <AppProvider>
+              <ErrorBoundary>
+                <RootStack />
+              </ErrorBoundary>
+              <SoftDialogHost />
+              <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} backgroundColor={colors.bg} />
+            </AppProvider>
+          </ThemeProvider>
+        </SafeAreaProvider>
+      </ErrorBoundary>
+    </GestureHandlerRootView>
   );
 }

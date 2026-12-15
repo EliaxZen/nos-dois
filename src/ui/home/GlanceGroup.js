@@ -1,9 +1,8 @@
 import React from 'react';
-import { StyleSheet } from 'react-native';
 import { formatLong } from '../../lib/dates';
 import { yearsAgoLabel } from '../../lib/memories';
 import { openEventForm, openTogether } from '../../lib/navigate';
-import { space } from '../../theme';
+import { space, themedStyles } from '../../theme';
 import { ActionRow, Group } from '../primitives';
 
 export default function GlanceGroup({ milestone, untilLabel, weekGlance, freeDays, markEventSeen, memories = [] }) {
@@ -59,6 +58,6 @@ export default function GlanceGroup({ milestone, untilLabel, weekGlance, freeDay
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   glanceGroup: { marginTop: space.section },
-});
+}));

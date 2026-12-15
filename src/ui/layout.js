@@ -10,7 +10,8 @@ import {
 } from 'react-native';
 import { HeaderHeightContext } from '@react-navigation/elements';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, radius, shadow, space } from '../theme';
+import { colors, radius, shadow, space, themedStyles } from '../theme';
+import { useSeason } from './useSeason';
 
 /** 0 em telas sem header — useHeaderHeight() explode fora do stack com header. */
 function useSafeHeaderHeight() {
@@ -18,12 +19,15 @@ function useSafeHeaderHeight() {
   return typeof height === 'number' ? height : 0;
 }
 
+/** Manchas do fundo na cor da estação do casal (e do tema claro/escuro). */
 function SoftBackdrop() {
+  const season = useSeason();
+  const [a, b, c] = season.blobs;
   return (
     <View pointerEvents="none" style={styles.backdrop}>
-      <View style={styles.blobRose} />
-      <View style={styles.blobLilac} />
-      <View style={styles.blobPeach} />
+      <View style={[styles.blobRose, { backgroundColor: a }]} />
+      <View style={[styles.blobLilac, { backgroundColor: b }]} />
+      <View style={[styles.blobPeach, { backgroundColor: c }]} />
     </View>
   );
 }
@@ -150,7 +154,7 @@ export function Screen({ children, scroll = false, style }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   outer: {
     flex: 1,
     backgroundColor: colors.bg,
@@ -217,4 +221,4 @@ const styles = StyleSheet.create({
     borderRadius: 100,
     backgroundColor: 'rgba(255, 200, 61, 0.28)',
   },
-});
+}));

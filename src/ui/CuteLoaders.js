@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, {
   cancelAnimation,
@@ -11,19 +11,20 @@ import Animated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
-import { colors, radius, space, type } from '../theme';
+import { colors, radius, space, themedStyles, type } from '../theme';
 import { FloatBreath } from './motion';
 
 const EASE = Easing.out(Easing.cubic);
 
-const TONES = {
+/** Tons no tema ativo. */
+const tones = () => ({
   blush: { bg: colors.blush, ink: colors.roseDark, icon: colors.rose },
   // lilac puro em 13px sobre mist dá ~3:1 — texto usa lilacDark
   mist: { bg: colors.mist, ink: colors.lilacDark, icon: colors.lilac },
   soft: { bg: colors.soft, ink: colors.teal, icon: colors.teal },
   peach: { bg: colors.peach, ink: colors.warnInk, icon: colors.gold },
   alert: { bg: colors.alertSoft, ink: colors.roseDark, icon: colors.roseDark },
-};
+});
 
 function Dots() {
   const reduce = useReducedMotion();
@@ -76,7 +77,8 @@ function Dots() {
 
 /** Loading fofinho por fatia — ícone + frase + pontinhos. */
 export function CuteWait({ icon, label, tone = 'soft', compact = false }) {
-  const t = TONES[tone] || TONES.soft;
+  const all = tones();
+  const t = all[tone] || all.soft;
   return (
     <View
       style={[styles.wrap, { backgroundColor: t.bg }, compact && styles.wrapCompact]}
@@ -85,7 +87,7 @@ export function CuteWait({ icon, label, tone = 'soft', compact = false }) {
       accessibilityState={{ busy: true }}
     >
       <FloatBreath distance={4} duration={2200}>
-        <View style={[styles.iconBubble, { backgroundColor: colors.white }]}>
+        <View style={[styles.iconBubble, { backgroundColor: colors.card }]}>
           <Ionicons name={icon} size={compact ? 16 : 18} color={t.icon} />
         </View>
       </FloatBreath>
@@ -123,7 +125,7 @@ export function IdeaLoader() {
   return <CuteWait icon="gift-outline" label="Pensando numa ideia de programa…" tone="blush" />;
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   wrap: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -154,4 +156,4 @@ const styles = StyleSheet.create({
     borderRadius: 3,
     backgroundColor: colors.rose,
   },
-});
+}));

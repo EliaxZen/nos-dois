@@ -1,6 +1,6 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, radius, space, type } from '../theme';
+import { Pressable, Text, View } from 'react-native';
+import { colors, radius, space, themedStyles, type } from '../theme';
 
 export default class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -38,7 +38,7 @@ export default class ErrorBoundary extends React.Component {
   }
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   wrap: {
     flex: 1,
     backgroundColor: colors.bg,
@@ -50,11 +50,11 @@ const styles = StyleSheet.create({
   text: { ...type.bodyMuted, marginTop: space.sm, textAlign: 'center', maxWidth: 320 },
   btn: {
     marginTop: space.xl,
-    backgroundColor: colors.roseDark,
+    backgroundColor: colors.roseSolid,
     borderRadius: radius.md,
     paddingHorizontal: space.xl,
     minHeight: 52,
     justifyContent: 'center',
   },
   btnText: { ...type.button, color: colors.white },
-});
+}));

@@ -1,6 +1,6 @@
-export { colors, solidOf } from './colors';
+export { colors, palettes, solidOf, themedStyles, getScheme, setScheme, subscribeScheme } from './colors';
 export { font, displayFont, displayFontBold, type } from './typography';
 export { space, radius } from './spacing';
-export { shadow } from './shadows';
+export { shadow, hardShadow } from './shadows';
 export { motion } from './motion';
 export { people, personName, otherPerson, personColor, greeting, greetingAside } from './people';
