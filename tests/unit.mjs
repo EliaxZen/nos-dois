@@ -56,7 +56,7 @@ import {
 import { freeTogetherDays } from '../src/lib/freeSlots.js';
 import { GEO_MAX_REGIONS, GEO_RADIUS_M, pickGeofenceRegions } from '../src/lib/geofenceRegions.js';
 import { eventsToIcs } from '../src/lib/ics.js';
-import { DEFAULT_PREFS, mergePrefs, normalizeRepeat, REPEAT_OPTIONS, repeatLabel } from '../src/lib/options.js';
+import { mergePrefs, normalizeRepeat, REPEAT_OPTIONS, repeatLabel } from '../src/lib/options.js';
 import { asArray, asObject, fetchJson, parseJson, runSafe, runSafeAsync } from '../src/lib/safe.js';
 import { decryptState, deriveKey, encryptState } from '../src/lib/cryptoSync.js';
 import {
@@ -93,8 +93,6 @@ import {
 import { resolveScheme } from '../src/theme/scheme.js';
 import { isNewerVersion } from '../src/lib/version.js';
 
-const results = [];
-
 function test(name, fn) {
   return { name, fn };
 }
@@ -107,10 +105,6 @@ function netTest(name, fn) {
 function isNetworkError(error) {
   const text = `${(error && error.name) || ''} ${(error && error.message) || ''} ${(error && error.cause && error.cause.code) || ''}`;
   return /abort|fetch failed|network|ENOTFOUND|ECONNRE|ETIMEDOUT|EAI_AGAIN|http 5\d\d|http 429/i.test(text);
-}
-
-function fail(message) {
-  throw new Error(message);
 }
 
 const cases = [

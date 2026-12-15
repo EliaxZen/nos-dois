@@ -65,3 +65,5 @@ phone-test/
 
 # worktrees locais de agentes
 .claude/worktrees/
+# symlink local (caminho absoluto) para .agents/skills/design-taste-frontend, que já é rastreado
+.claude/skills/

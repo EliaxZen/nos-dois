@@ -5,7 +5,7 @@ if (Platform.OS === 'android') {
   try {
     const { registerWidgetTaskHandler } = require('react-native-android-widget');
     registerWidgetTaskHandler(require('./src/widget/taskHandler').widgetTaskHandler);
-  } catch (error) {
+  } catch (_error) {
     // sem módulo nativo
   }
 }

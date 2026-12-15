@@ -16,7 +16,7 @@ try {
     ].join('');
     document.head.appendChild(style);
   }
-} catch (error) {
+} catch (_error) {
   // fonte padrão do sistema já serve
 }
 
