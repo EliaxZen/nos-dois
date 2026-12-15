@@ -2,13 +2,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 /** DI-01: novidades mostradas uma vez depois de cada atualização (OTA ou APK). Trocar o id a cada release. */
 export const NEWS = {
-  id: '2.0-ota-2',
+  id: '2.0-ota-3',
   title: 'Novidades no cantinho',
   items: [
-    'Tema escuro: em Ajustes › Aparência, escolha Claro, Escuro ou Automático (escuro das 19h às 6h).',
-    'Tema da estação de verdade: cada estação pinta o topo, o fundo e os títulos com cores próprias.',
-    'No dia de uma data especial de vocês, o app entra sozinho no tema "nosso dia".',
-    'O seletor de estação no Cantinho+ mostra a cor de cada tema antes de escolher.',
+    'Apagou um plano sem querer? Aparece "Desfazer" por 6 segundos.',
+    'Pergunta do dia: a resposta vem num envelope — só abre quando os dois responderem.',
+    'A sugestão de programa agora muda com o tempo: chuva, calor ou frio.',
+    'Em Ajustes, "Buscar atualização" avisa se precisa baixar o app novo (APK).',
+
   ],
 };
 
