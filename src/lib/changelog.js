@@ -9,7 +9,6 @@ export const NEWS = {
     'Pergunta do dia: a resposta vem num envelope — só abre quando os dois responderem.',
     'A sugestão de programa agora muda com o tempo: chuva, calor ou frio.',
     'Em Ajustes, "Buscar atualização" avisa se precisa baixar o app novo (APK).',
-
   ],
 };
 
