@@ -6,6 +6,7 @@ import { useOptionalApp } from '../context/AppContext';
 import { hapticSelect, hapticTap } from '../lib/haptics';
 import { fetchAvatar, photosAvailable } from '../lib/photos';
 import { repeatLabel } from '../lib/options';
+import { openCardMenu } from './detailBus';
 import { syncLine } from '../lib/presence';
 import { subscribeCloudStatus } from '../lib/sync';
 import {
@@ -444,7 +445,7 @@ export function EmptyState({ icon = 'cafe-outline', title, text, actionLabel, on
   );
 }
 
-export function EventCard({ item, onPress, onLongPress }) {
+export function EventCard({ item, onPress, onLongPress, onDelete }) {
   const boxRef = useRef(null);
   if (!item) return null;
   const whoId = item.forWho === 'ambos' ? item.createdBy : item.forWho;
@@ -459,6 +460,14 @@ export function EventCard({ item, onPress, onLongPress }) {
     if (!box || typeof box.measureInWindow !== 'function') return onPress(null);
     box.measureInWindow((x, y, w, h) => onPress(w > 0 && h > 0 ? { x, y, w, h } : null));
   };
+  // segurar: menu ancorado no card (editar, duplicar, compartilhar, apagar)
+  const hold = (event) => {
+    if (onLongPress) return onLongPress(event);
+    const box = boxRef.current;
+    if (!box || typeof box.measureInWindow !== 'function') return undefined;
+    box.measureInWindow((x, y, w, h) => openCardMenu(item, w > 0 && h > 0 ? { x, y, w, h } : null, { onDelete }));
+    return undefined;
+  };
   return (
     <View ref={boxRef} collapsable={false}>
       <PressableScale
@@ -466,7 +475,7 @@ export function EventCard({ item, onPress, onLongPress }) {
         accessibilityLabel={a11y}
         accessibilityHint="Abre os detalhes deste plano; segure para editar ou apagar"
         onPress={press}
-        onLongPress={onLongPress}
+        onLongPress={hold}
         delayLongPress={380}
         scaleTo={motion.pressScaleSoft}
         style={[styles.card, shadow.card]}

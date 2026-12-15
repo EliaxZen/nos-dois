@@ -112,23 +112,6 @@ export default function HomeScreen() {
     }
   }, [undo, upsertEvent]);
 
-  // long-press: o card levanta e abre um menu rápido
-  const itemMenu = useCallback(
-    async (item) => {
-      const choice = await softDialog({
-        title: item.title || 'Plano',
-        message: [item.time, item.place].filter(Boolean).join(' · ') || undefined,
-        buttons: [
-          { id: 'edit', label: 'Editar', role: 'primary' },
-          { id: 'delete', label: 'Apagar', role: 'destructive' },
-          { id: 'cancel', label: 'Fechar', role: 'cancel' },
-        ],
-      });
-      if (choice === 'edit') editItem(item);
-      if (choice === 'delete') removeItem(item);
-    },
-    [editItem, removeItem]
-  );
   const { compact, tiny, fabClear, bottomSafe, webPhone, isWeb } = useLayout();
   const extrasGen = useRef(0);
   const [refreshing, setRefreshing] = useState(false);
@@ -376,11 +359,7 @@ export default function HomeScreen() {
               {selectedItems.map((item, index) => (
                 <ListEnter key={item.occurrenceKey} index={index}>
                   <SwipeRow onEdit={() => editItem(item)} onDelete={() => removeItem(item)}>
-                    <EventCard
-                      item={item}
-                      onPress={(rect) => viewItem(item, rect)}
-                      onLongPress={() => itemMenu(item)}
-                    />
+                    <EventCard item={item} onPress={(rect) => viewItem(item, rect)} onDelete={removeItem} />
                   </SwipeRow>
                 </ListEnter>
               ))}
