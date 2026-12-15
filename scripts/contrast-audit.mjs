@@ -27,13 +27,25 @@ export function ratio(fg, bg) {
 }
 
 // [texto, fundo, mínimo, descrição]
-const TEXT_ON = ['bg', 'card', 'soft', 'peach', 'blush', 'mist', 'lilacSoft', 'okSoft', 'warnSoft', 'alertSoft'];
+const TEXT_ON = [
+  'bg',
+  'card',
+  'raised',
+  'soft',
+  'peach',
+  'blush',
+  'mist',
+  'lilacSoft',
+  'okSoft',
+  'warnSoft',
+  'alertSoft',
+];
 const rules = [];
 TEXT_ON.forEach((s) => {
   rules.push(['ink', s, 7, 'texto principal']);
   rules.push(['muted', s, 4.5, 'texto secundário']);
 });
-['bg', 'card', 'soft'].forEach((s) => {
+['bg', 'card', 'raised', 'soft'].forEach((s) => {
   ['roseDark', 'lilacDark', 'teal', 'goldDark', 'danger'].forEach((c) => rules.push([c, s, 4.5, `destaque ${c}`]));
 });
 rules.push(['white', 'roseSolid', 4.5, 'botão coral']);

@@ -179,7 +179,7 @@ const styles = themedStyles(() => ({
   },
   cardWrap: { width: '100%', maxWidth: 400, alignSelf: 'center' },
   card: {
-    backgroundColor: colors.card,
+    backgroundColor: colors.raised,
     borderRadius: radius.xl,
     padding: space.xl,
     borderWidth: 2,

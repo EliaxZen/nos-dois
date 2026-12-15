@@ -17,6 +17,8 @@ export const palettes = {
   light: {
     bg: '#FFF4E0',
     card: '#FFFFFF',
+    /** Folhas e diálogos acima dos cards: no escuro um degrau mais claro (elevação por claridade) */
+    raised: '#FFFFFF',
     ink: '#141210',
     muted: '#57514A',
     /** Linha forte (bordas grossas e sombra dura) */
@@ -73,12 +75,13 @@ export const palettes = {
   dark: {
     bg: '#17140F',
     card: '#231E18',
+    raised: '#2E2820',
     ink: '#FFF4E0',
     muted: '#C2B8A6',
     line: '#E9DCC3',
-    rose: '#FF6B57',
+    rose: '#F4806F',
     roseDark: '#FF9483',
-    lilac: '#5B7CFF',
+    lilac: '#7F95F2',
     lilacDark: '#A8B7FF',
     teal: '#4ED3B1',
     gold: '#FFC83D',
@@ -121,23 +124,23 @@ export const palettes = {
 export const SEASON_PAPER = {
   summer: {
     light: { bg: '#FFF2DA', soft: '#FFF8E8' },
-    dark: { bg: '#1A1510', card: '#261E16', soft: '#211B14' },
+    dark: { bg: '#1A1510', card: '#261E16', raised: '#302820', soft: '#211B14' },
   },
   autumn: {
     light: { bg: '#FBEAD3', soft: '#FDF2E3' },
-    dark: { bg: '#1A130E', card: '#281C14', soft: '#221812' },
+    dark: { bg: '#1A130E', card: '#281C14', raised: '#32241A', soft: '#221812' },
   },
   winter: {
     light: { bg: '#EDF0FB', soft: '#F5F7FD' },
-    dark: { bg: '#12151D', card: '#1B2030', soft: '#171B27' },
+    dark: { bg: '#12151D', card: '#1B2030', raised: '#242A3E', soft: '#171B27' },
   },
   spring: {
     light: { bg: '#F4F4E3', soft: '#F9FAEE' },
-    dark: { bg: '#131811', card: '#1C241A', soft: '#182016' },
+    dark: { bg: '#131811', card: '#1C241A', raised: '#242F21', soft: '#182016' },
   },
   anniversary: {
     light: { bg: '#FBEDF1', soft: '#FDF4F7' },
-    dark: { bg: '#1A1319', card: '#271B26', soft: '#211622' },
+    dark: { bg: '#1A1319', card: '#271B26', raised: '#32232F', soft: '#211622' },
   },
 };
 
