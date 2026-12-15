@@ -233,9 +233,12 @@ const cases = [
     assert.equal(describeWeather(61).kind, 'rain');
     assert.equal(describeWeather(95).kind, 'storm');
     assert.equal(describeWeather('x').kind, 'cloud');
-    assert.match(planTip({ kind: 'rain', rainChance: 80 }), /chuva/i);
+    assert.match(planTip({ kind: 'rain', rainChance: 80 }), /chuva|chover/i);
     assert.match(planTip({ kind: 'sun' }), /Sol/);
     assert.equal(planTip(null), '');
+    assert.match(planTip({ kind: 'sun', max: 35 }, '2026-12-14'), /calor|Sol forte/);
+    assert.match(planTip({ kind: 'sun', max: 12 }, '2026-12-14'), /frio|fresquinho/i);
+    assert.equal(planTip({ kind: 'rain' }, '2026-12-14'), planTip({ kind: 'rain' }, '2026-12-14'));
   }),
 
   test('cidade: slug e lista com litoral', () => {

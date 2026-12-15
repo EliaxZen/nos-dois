@@ -222,7 +222,7 @@ export default function HomeScreen() {
 
   const sky = extras && extras.forecast && extras.forecast.days ? extras.forecast.days[selected] : null;
   const holiday = extras && extras.holidays ? extras.holidays[selected] : null;
-  const tip = planTip(sky);
+  const tip = planTip(sky, selected);
   const emptyIdea = emptyIdeaForDate(selected);
 
   const skyLine = useMemo(() => {

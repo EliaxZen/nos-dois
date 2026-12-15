@@ -13,6 +13,7 @@ import { enableGeoReminders } from '../lib/geofence';
 import { lookupCep, requestPreciseLocation } from '../lib/location';
 import { requestNotificationPermission } from '../lib/notifications';
 import { notificationStatusLine } from '../lib/notifyStatus';
+import { checkForApkUpdate } from '../lib/apkUpdate';
 import { checkForOtaUpdate } from '../lib/otaUpdate';
 import { clearAvatar, photosAvailable, setAvatar } from '../lib/photos';
 import { REPEAT_OPTIONS, WEEKEND_OPTIONS } from '../lib/options';
@@ -643,7 +644,11 @@ export default function SettingsScreen() {
             if (checkingOta) return;
             setCheckingOta(true);
             try {
-              await checkForOtaUpdate({ force: true });
+              // DI-04: sem OTA, vê se há APK novo (OTA não chega em versão com runtime diferente)
+              const ota = await checkForOtaUpdate({ force: true });
+              if (!ota && (await checkForApkUpdate({ manual: true })) === 'uptodate') {
+                await softAlert('Tudo em dia', 'Este celular já está na versão mais nova do Nós Dois.');
+              }
             } catch (_error) {
               await softAlert('Não achou atualização', 'Confere a internet e tenta de novo daqui a pouco.');
             } finally {
