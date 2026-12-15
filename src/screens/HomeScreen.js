@@ -19,7 +19,7 @@ import { onThisDay } from '../lib/memories';
 import { NEWS, newsMessage, takeUnseenNews } from '../lib/changelog';
 import { softAlert, softConfirm, softDialog } from '../ui/softDialogBus';
 import SwipeRow from '../ui/SwipeRow';
-import { openEventForm } from '../lib/navigate';
+import { openEventForm, viewEvent } from '../lib/navigate';
 import { colors, greetingAside, themedStyles } from '../theme';
 import { WeatherLoader } from '../ui/CuteLoaders';
 import { Screen, useLayout } from '../ui/layout';
@@ -64,6 +64,15 @@ export default function HomeScreen() {
     (item) => {
       markEventSeen(item.id).catch(() => {});
       openEventForm({ eventId: item.id });
+    },
+    [markEventSeen]
+  );
+
+  // toque no card: detalhe em zoom (editar fica no segurar e no botão do detalhe)
+  const viewItem = useCallback(
+    (item, rect) => {
+      markEventSeen(item.id).catch(() => {});
+      viewEvent(item, rect);
     },
     [markEventSeen]
   );
@@ -367,7 +376,11 @@ export default function HomeScreen() {
               {selectedItems.map((item, index) => (
                 <ListEnter key={item.occurrenceKey} index={index}>
                   <SwipeRow onEdit={() => editItem(item)} onDelete={() => removeItem(item)}>
-                    <EventCard item={item} onPress={() => editItem(item)} onLongPress={() => itemMenu(item)} />
+                    <EventCard
+                      item={item}
+                      onPress={(rect) => viewItem(item, rect)}
+                      onLongPress={() => itemMenu(item)}
+                    />
                   </SwipeRow>
                 </ListEnter>
               ))}

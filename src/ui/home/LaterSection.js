@@ -1,7 +1,7 @@
 import React from 'react';
 import { Text, View } from 'react-native';
 import { formatLong } from '../../lib/dates';
-import { openEventForm } from '../../lib/navigate';
+import { viewEvent } from '../../lib/navigate';
 import { colors, space, themedStyles, type } from '../../theme';
 import { ListEnter } from '../motion';
 import { EventCard, SectionTitle } from '../primitives';
@@ -19,9 +19,9 @@ export default function LaterSection({ later, laterShown, laterHidden, markEvent
               <ListEnter key={item.occurrenceKey} index={index}>
                 <EventCard
                   item={item}
-                  onPress={() => {
+                  onPress={(rect) => {
                     markEventSeen(item.id).catch(() => {});
-                    openEventForm({ eventId: item.id });
+                    viewEvent(item, rect);
                   }}
                 />
               </ListEnter>

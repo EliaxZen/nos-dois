@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useReducedMotion } from 'react-native-reanimated';
@@ -445,65 +445,75 @@ export function EmptyState({ icon = 'cafe-outline', title, text, actionLabel, on
 }
 
 export function EventCard({ item, onPress, onLongPress }) {
+  const boxRef = useRef(null);
   if (!item) return null;
   const whoId = item.forWho === 'ambos' ? item.createdBy : item.forWho;
   const accent = personColor(item.forWho === 'ambos' ? 'ambos' : whoId);
   const whoLabel = item.forWho === 'ambos' ? 'Nós dois' : people[item.forWho]?.name || 'Nós dois';
   const a11y = [item.title, item.time, whoLabel].filter(Boolean).join(', ');
   const reminder = item.notifyDayBefore || item.notifyOnDay || item.notifyTwoDaysBefore || item.notifyAtTime;
+  // mede o card na janela: o detalhe dá zoom a partir desse retângulo
+  const press = () => {
+    if (!onPress) return;
+    const box = boxRef.current;
+    if (!box || typeof box.measureInWindow !== 'function') return onPress(null);
+    box.measureInWindow((x, y, w, h) => onPress(w > 0 && h > 0 ? { x, y, w, h } : null));
+  };
   return (
-    <PressableScale
-      accessibilityRole="button"
-      accessibilityLabel={a11y}
-      accessibilityHint="Abre para editar este plano"
-      onPress={onPress}
-      onLongPress={onLongPress}
-      delayLongPress={380}
-      scaleTo={motion.pressScaleSoft}
-      style={[styles.card, shadow.card]}
-    >
-      <View style={styles.cardInner}>
-        <View style={[styles.cardAccent, { backgroundColor: accent }]} />
-        <View style={styles.cardBody}>
-          <View style={styles.cardTop}>
-            <Text style={styles.cardTitle} numberOfLines={2}>
-              {item.title}
-            </Text>
-            {item.time ? (
-              <View style={styles.timePill}>
-                <Ionicons name="time-outline" size={12} color={colors.teal} accessibilityElementsHidden />
-                <Text style={styles.timeText}>{item.time}</Text>
-              </View>
-            ) : null}
-          </View>
-          <View style={styles.metaRow}>
-            {item.forWho === 'ambos' ? (
-              <View style={styles.miniCouple} accessible={false}>
-                <Avatar personId="elias" size={20} />
-                <View style={{ marginLeft: -7 }}>
-                  <Avatar personId="erica" size={20} />
+    <View ref={boxRef} collapsable={false}>
+      <PressableScale
+        accessibilityRole="button"
+        accessibilityLabel={a11y}
+        accessibilityHint="Abre os detalhes deste plano; segure para editar ou apagar"
+        onPress={press}
+        onLongPress={onLongPress}
+        delayLongPress={380}
+        scaleTo={motion.pressScaleSoft}
+        style={[styles.card, shadow.card]}
+      >
+        <View style={styles.cardInner}>
+          <View style={[styles.cardAccent, { backgroundColor: accent }]} />
+          <View style={styles.cardBody}>
+            <View style={styles.cardTop}>
+              <Text style={styles.cardTitle} numberOfLines={2}>
+                {item.title}
+              </Text>
+              {item.time ? (
+                <View style={styles.timePill}>
+                  <Ionicons name="time-outline" size={12} color={colors.teal} accessibilityElementsHidden />
+                  <Text style={styles.timeText}>{item.time}</Text>
                 </View>
-              </View>
-            ) : (
-              <Avatar personId={whoId} size={20} />
-            )}
-            <Text style={styles.meta} numberOfLines={2}>
-              {whoLabel}
-              {reminder ? ' · lembrete' : ''}
-              {repeatLabel(item) ? ` · ${repeatLabel(item)}` : ''}
-            </Text>
-            {reminder ? (
-              <Ionicons name="notifications-outline" size={14} color={colors.muted} accessibilityElementsHidden />
+              ) : null}
+            </View>
+            <View style={styles.metaRow}>
+              {item.forWho === 'ambos' ? (
+                <View style={styles.miniCouple} accessible={false}>
+                  <Avatar personId="elias" size={20} />
+                  <View style={{ marginLeft: -7 }}>
+                    <Avatar personId="erica" size={20} />
+                  </View>
+                </View>
+              ) : (
+                <Avatar personId={whoId} size={20} />
+              )}
+              <Text style={styles.meta} numberOfLines={2}>
+                {whoLabel}
+                {reminder ? ' · lembrete' : ''}
+                {repeatLabel(item) ? ` · ${repeatLabel(item)}` : ''}
+              </Text>
+              {reminder ? (
+                <Ionicons name="notifications-outline" size={14} color={colors.muted} accessibilityElementsHidden />
+              ) : null}
+            </View>
+            {item.notes ? (
+              <Text style={styles.notes} numberOfLines={2}>
+                {item.notes}
+              </Text>
             ) : null}
           </View>
-          {item.notes ? (
-            <Text style={styles.notes} numberOfLines={2}>
-              {item.notes}
-            </Text>
-          ) : null}
         </View>
-      </View>
-    </PressableScale>
+      </PressableScale>
+    </View>
   );
 }
 

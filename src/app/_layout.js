@@ -14,6 +14,7 @@ import ErrorBoundary from '../ui/ErrorBoundary';
 import { colors, displayFont } from '../theme';
 import { nosDoisNavigationTheme } from '../theme/navigation';
 import { loadThemeMode, useScheme } from '../theme/scheme';
+import EventDetailHost from '../ui/EventDetailHost';
 import SoftDialogHost from '../ui/SoftDialogHost';
 import { installWebChrome } from '../ui/webChrome';
 import { startApkUpdateChecks } from '../lib/apkUpdate';
@@ -161,6 +162,7 @@ export default function RootLayout() {
               <ErrorBoundary>
                 <RootStack />
               </ErrorBoundary>
+              <EventDetailHost />
               <SoftDialogHost />
               <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} backgroundColor={colors.bg} />
             </AppProvider>

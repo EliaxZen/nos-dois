@@ -2,13 +2,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 /** DI-01: novidades mostradas uma vez depois de cada atualização (OTA ou APK). Trocar o id a cada release. */
 export const NEWS = {
-  id: '2.0-ota-3',
+  id: '2.0-ota-4',
   title: 'Novidades no cantinho',
   items: [
-    'Apagou um plano sem querer? Aparece "Desfazer" por 6 segundos.',
-    'Pergunta do dia: a resposta vem num envelope — só abre quando os dois responderem.',
-    'A sugestão de programa agora muda com o tempo: chuva, calor ou frio.',
-    'Em Ajustes, "Buscar atualização" avisa se precisa baixar o app novo (APK).',
+    'Toque num plano para ver tudo o que vocês combinaram, num detalhe que dá zoom a partir do card.',
+    'Para fechar, é só puxar o detalhe para baixo.',
+    'Para editar ou apagar, segure o card (ou toque em Editar dentro do detalhe).',
   ],
 };
 
