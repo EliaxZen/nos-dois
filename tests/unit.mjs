@@ -39,7 +39,7 @@ import { mergeQuiz, nextQuizQuestion, QUIZ, quizResults, quizWaiting } from '../
 import { formatSeenAgo, isOnline, presenceLine, shouldAnnouncePing, syncLine } from '../src/lib/presence.js';
 import { explainCoupleCode, explainPairNetworkError } from '../src/lib/pairCode.js';
 import { answeredHistory, QUESTION_DECKS, questionForDate, questionOfDay } from '../src/lib/dailyQuestions.js';
-import { seasonAccent } from '../src/lib/seasonTheme.js';
+import { milestoneToday, resolveSeasonKey, seasonAccent, SEASON_KEYS } from '../src/lib/seasonTheme.js';
 import {
   dailyStreak,
   daysUntil,
@@ -76,7 +76,20 @@ import {
   saveEvent,
   stampEvent,
 } from '../src/lib/sync.js';
-import { colors, otherPerson, people, personColor, personName } from '../src/theme/index.js';
+import {
+  colors,
+  getScheme,
+  otherPerson,
+  palettes,
+  people,
+  personColor,
+  personName,
+  setScheme,
+  solidOf,
+  themedStyles,
+  type,
+} from '../src/theme/index.js';
+import { resolveScheme } from '../src/theme/scheme.js';
 import { isNewerVersion } from '../src/lib/version.js';
 
 const results = [];
@@ -743,6 +756,117 @@ const cases = [
     assert.equal(seasonAccent('auto', new Date(2026, 0, 10)).label, 'verão');
     assert.equal(seasonAccent('auto', new Date(2026, 6, 10)).label, 'inverno');
     assert.equal(seasonAccent('anniversary').label, 'nosso dia');
+  }),
+
+  test('estação: cada uma tem cor própria (topo, fundo e marca-texto), no claro e no escuro', () => {
+    const keys = SEASON_KEYS.filter((k) => k !== 'auto');
+    try {
+      for (const scheme of ['light', 'dark']) {
+        setScheme(scheme);
+        const sigs = keys.map((k) => JSON.stringify(seasonAccent(k).hero));
+        assert.equal(new Set(sigs).size, keys.length, `topos repetidos no ${scheme}`);
+        const marks = keys.map((k) => seasonAccent(k).mark);
+        assert.equal(new Set(marks).size, keys.length, `marca-texto repetido no ${scheme}`);
+        keys.forEach((k) => assert.equal(seasonAccent(k).blobs.length, 3));
+      }
+    } finally {
+      setScheme('light');
+    }
+  }),
+
+  test('estação: "nosso dia" entra sozinho no dia de um marco', () => {
+    const date = new Date(2027, 2, 14, 10);
+    const love = [{ id: 'a', title: 'Namoro', date: '2024-03-14', kind: 'love' }];
+    assert.equal(resolveSeasonKey('auto', date, love), 'anniversary');
+    assert.equal(milestoneToday(love, date).title, 'Namoro');
+    // data exata de um marco qualquer também vale
+    assert.equal(
+      resolveSeasonKey('auto', date, [{ title: 'Viagem', date: '2027-03-14', kind: 'trip' }]),
+      'anniversary'
+    );
+    // marco de outro tipo não repete todo ano; apagado não conta
+    assert.equal(resolveSeasonKey('auto', date, [{ title: 'Viagem', date: '2025-03-14', kind: 'trip' }]), 'autumn');
+    assert.equal(resolveSeasonKey('auto', date, [{ ...love[0], deleted: true }]), 'autumn');
+    // escolha manual vence o automático
+    assert.equal(resolveSeasonKey('winter', date, love), 'winter');
+  }),
+
+  test('VT-01: automático escurece das 19h às 6h', () => {
+    assert.equal(resolveScheme('auto', new Date(2026, 11, 14, 18, 59)), 'light');
+    assert.equal(resolveScheme('auto', new Date(2026, 11, 14, 19, 0)), 'dark');
+    assert.equal(resolveScheme('auto', new Date(2026, 11, 15, 5, 59)), 'dark');
+    assert.equal(resolveScheme('auto', new Date(2026, 11, 15, 6, 0)), 'light');
+    assert.equal(resolveScheme('dark', new Date(2026, 11, 14, 12)), 'dark');
+    assert.equal(resolveScheme('light', new Date(2026, 11, 14, 23)), 'light');
+    assert.equal(resolveScheme('qualquer', new Date(2026, 11, 14, 12)), 'light');
+  }),
+
+  test('VT-01: cores, texto e estilos acompanham o tema ativo', () => {
+    const sheet = themedStyles(() => ({ box: { backgroundColor: colors.bg, color: type.body.color } }));
+    try {
+      setScheme('light');
+      assert.equal(sheet.box.backgroundColor, palettes.light.bg);
+      assert.equal(sheet.box.color, palettes.light.ink);
+      setScheme('dark');
+      assert.equal(getScheme(), 'dark');
+      assert.equal(colors.ink, palettes.dark.ink);
+      assert.equal(sheet.box.backgroundColor, palettes.dark.bg);
+      assert.equal(sheet.box.color, palettes.dark.ink);
+      assert.deepEqual(Object.keys({ ...sheet }), ['box']);
+      // cor de cada pessoa é a mesma nos dois temas; fundo sólido continua com texto branco AA
+      assert.equal(people.elias.color, colors.lilac);
+      assert.equal(solidOf(colors.teal), palettes.dark.tealSolid);
+      assert.equal(solidOf(colors.roseDark), palettes.dark.roseSolid);
+    } finally {
+      setScheme('light');
+    }
+    assert.deepEqual(Object.keys(palettes.dark).sort(), Object.keys(palettes.light).sort());
+  }),
+
+  test('VT-01: contraste AA nos dois temas (texto, destaques, botões e topo de cada estação)', () => {
+    const lum = (hex) => {
+      const n = hex.replace('#', '');
+      const [r, g, b] = [0, 2, 4].map((i) => parseInt(n.slice(i, i + 2), 16) / 255);
+      const f = (c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+      return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+    };
+    const ratio = (a, b) => {
+      const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m);
+      return (x + 0.05) / (y + 0.05);
+    };
+    const bad = [];
+    const need = (fg, bg, min, why) => {
+      const r = ratio(fg, bg);
+      if (r < min) bad.push(`${why}: ${fg} sobre ${bg} = ${r.toFixed(2)}`);
+    };
+    try {
+      for (const scheme of ['light', 'dark']) {
+        setScheme(scheme);
+        const p = palettes[scheme];
+        const papers = ['bg', 'card', 'soft', 'blush', 'peach', 'mist', 'lilacSoft', 'okSoft', 'alertSoft', 'warnSoft'];
+        papers.forEach((bg) => need(p.ink, p[bg], 7, `${scheme} ink/${bg}`));
+        ['bg', 'card', 'soft'].forEach((bg) => need(p.muted, p[bg], 4.5, `${scheme} muted/${bg}`));
+        ['roseDark', 'lilacDark', 'teal', 'goldDark', 'warnInk', 'danger'].forEach((fg) =>
+          ['bg', 'card'].forEach((bg) => need(p[fg], p[bg], 4.5, `${scheme} ${fg}/${bg}`))
+        );
+        need(p.roseDark, p.blush, 4.5, `${scheme} roseDark/blush`);
+        need(p.teal, p.okSoft, 4.5, `${scheme} teal/okSoft`);
+        need(p.warnInk, p.warnSoft, 4.5, `${scheme} warnInk/warnSoft`);
+        need(p.danger, p.alertSoft, 4.5, `${scheme} danger/alertSoft`);
+        ['roseSolid', 'lilacSolid', 'goldSolid', 'tealSolid', 'dangerSolid'].forEach((bg) =>
+          need(p.white, p[bg], 4.5, `${scheme} branco/${bg}`)
+        );
+        ['rose', 'gold', 'lilac'].forEach((bg) => need(p.onPop, p[bg], 4.5, `${scheme} onPop/${bg}`));
+        need(p.inkOn, p.ink, 7, `${scheme} inkOn/ink`);
+        need(p.gold, p.codeBg, 7, `${scheme} código`);
+        SEASON_KEYS.filter((k) => k !== 'auto').forEach((k) =>
+          seasonAccent(k).hero.forEach((c) => need(p.ink, c, 4.5, `${scheme} topo ${k}`))
+        );
+      }
+    } finally {
+      setScheme('light');
+    }
+    assert.equal(bad.length, 0, bad.join('\n'));
   }),
 
   test('bag: item apagado não ressuscita com a cópia velha do outro', () => {

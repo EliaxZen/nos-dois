@@ -120,7 +120,7 @@ async function readLocal(code) {
     state.deletedIds = asArray(state.deletedIds);
     state.tombstones = asObject(state.tombstones, {});
     return state;
-  } catch (error) {
+  } catch {
     return emptyState();
   }
 }
@@ -129,7 +129,7 @@ async function writeLocal(code, state) {
   if (!coupleDocId(code)) return;
   try {
     await AsyncStorage.setItem(storageKey(code), JSON.stringify(state || emptyState()));
-  } catch (error) {
+  } catch {
     // storage cheio ou indisponível: a tela ainda usa o estado em memória
   }
 }

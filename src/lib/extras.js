@@ -200,7 +200,7 @@ function parseQuote(raw) {
   const parsed = (() => {
     try {
       return JSON.parse(raw);
-    } catch (error) {
+    } catch {
       return null;
     }
   })();

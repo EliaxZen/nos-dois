@@ -180,7 +180,7 @@ export function visibleItems(events) {
       });
     });
     return items.sort((a, b) => `${a.date}${a.time || ''}`.localeCompare(`${b.date}${b.time || ''}`));
-  } catch (error) {
+  } catch {
     return [];
   }
 }

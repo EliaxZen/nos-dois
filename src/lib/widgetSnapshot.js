@@ -34,7 +34,7 @@ export async function readSnapshot() {
   try {
     const raw = await AsyncStorage.getItem(WIDGET_KEY);
     return raw ? JSON.parse(raw) : null;
-  } catch (error) {
+  } catch {
     return null;
   }
 }
@@ -52,7 +52,7 @@ export async function pushWidgetSnapshot(events, bag) {
       renderWidget: () => renderHoje(widgetView(snap)),
       widgetNotFound: () => {},
     });
-  } catch (error) {
+  } catch {
     // binário sem o módulo nativo: ignora
   }
 }
