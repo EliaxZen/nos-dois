@@ -107,6 +107,7 @@ function RootStack() {
           <Stack.Screen name="home" options={{ headerShown: false, animation: 'fade' }} />
           <Stack.Screen name="event-form" options={eventFormOptions()} />
           <Stack.Screen name="settings" options={{ title: 'Ajustes', headerShown: true, ...drillIn }} />
+          <Stack.Screen name="plans" options={{ title: 'Nossos planos', headerShown: true, ...drillIn }} />
           <Stack.Screen name="together" options={{ title: 'Cantinho+', headerShown: true, ...drillIn }} />
         </Stack.Protected>
       </Stack>

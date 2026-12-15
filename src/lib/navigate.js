@@ -22,6 +22,10 @@ export function openInfo() {
   router.push('/info');
 }
 
+export function openPlans() {
+  router.push('/plans');
+}
+
 export function openTogether() {
   router.push('/together');
 }
