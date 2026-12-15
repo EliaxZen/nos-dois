@@ -1,9 +1,10 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, radius, space, type } from '../theme';
+import { colors, radius, space, themedStyles, type } from '../theme';
 import { Screen } from '../ui/layout';
 import { FadeIn } from '../ui/motion';
 import { CoupleAvatars } from '../ui/primitives';
+import { useScheme } from '../theme/scheme';
 
 function Chapter({ title, children }) {
   return (
@@ -33,6 +34,7 @@ function Note({ children }) {
 }
 
 export default function InfoScreen() {
+  useScheme(); // re-pinta a tela quando o tema claro/escuro troca
   return (
     <Screen scroll>
       <FadeIn>
@@ -78,8 +80,8 @@ export default function InfoScreen() {
 
       <Chapter title="Código e sync">
         <P>
-          O código tem 6 caracteres no formato ABC-DEF (sem I, O, 0, 1). Não expira. O documento na nuvem usa o código
-          sem hífen.
+          O convite é um link com um código forte de 26 caracteres (sem I, O, 0, 1). Não expira. Ele é a chave de vocês:
+          a nuvem só guarda um resumo dele, e os dados vão cifrados.
         </P>
         <P>
           A cada ~4 segundos o app puxa mudanças. Merge last-write-wins por updatedAt. Apagar usa tombstone. Sem
@@ -142,7 +144,7 @@ export default function InfoScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   masthead: {
     marginTop: space.sm,
     paddingBottom: space.lg,
@@ -179,4 +181,4 @@ const styles = StyleSheet.create({
   },
   noteText: { ...type.meta, color: colors.ink },
   foot: { ...type.meta, marginTop: space.xxl, marginBottom: space.lg },
-});
+}));

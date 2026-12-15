@@ -62,3 +62,6 @@ phone-test/
 
 # local QA/device audit scratch
 .tmp-*/
+
+# worktrees locais de agentes
+.claude/worktrees/

@@ -11,15 +11,6 @@ export function uid() {
   return `${Date.now().toString(36)}${bytesToHex(randomBytes(4))}`;
 }
 
-/** Código curto antigo (ABC-DEF). Só para casais que já usam; novos recebem o forte. */
-export function createLegacyCoupleCode() {
-  let raw = '';
-  for (let i = 0; i < 6; i += 1) {
-    raw += ALPHABET[randomBytes(1)[0] & 31];
-  }
-  return `${raw.slice(0, 3)}-${raw.slice(3)}`;
-}
-
 /** Segredo forte do casal (vai no link de convite). */
 export function createCoupleCode() {
   const bytes = randomBytes(STRONG_LEN);

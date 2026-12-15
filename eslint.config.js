@@ -19,6 +19,8 @@ module.exports = defineConfig([
       '.expo/**',
       'node_modules/**',
       'coverage/**',
+      '.claude/**',
+      'phone-test/**',
     ],
   },
   {

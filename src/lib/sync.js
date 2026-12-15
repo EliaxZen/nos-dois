@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AppState } from 'react-native';
 import { emptyBag, markRemovedListItems, mergeBag } from './coupleBag';
 import { decryptBytes, decryptState, deriveKey, encryptBytes, encryptState } from './cryptoSync';
 import { coupleDocId, coupleKeyId, createCoupleCode, photoDocId, uid } from './ids';
@@ -11,6 +12,18 @@ const statusListeners = new Set();
 // começa 'sending' (conectando) até o 1º pull responder
 let lastStatus = 'sending';
 let lastSyncAt = 0;
+// SY-05: última mudança de conteúdo (plano, bag, toque) — local ou do outro. Presença não conta.
+let lastActivityAt = Date.now();
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** SY-04: lápide vale 90 dias (não mais "as 80 últimas"); teto só contra doc gigante. */
+export const TOMBSTONE_TTL_MS = 90 * DAY_MS;
+const TOMBSTONE_MAX = 2000;
+
+export const POLL_FAST_MS = 4000;
+export const POLL_IDLE_MS = 15000;
+export const POLL_IDLE_AFTER_MS = 60000;
+export const POLL_MAX_MS = 60000;
 
 function storageKey(code) {
   return `nosdois:state:${coupleDocId(code)}`;
@@ -20,6 +33,7 @@ function emptyState() {
   return {
     events: [],
     deletedIds: [],
+    tombstones: {},
     updatedAt: 0,
     presence: {},
     pushTokens: {},
@@ -104,8 +118,9 @@ async function readLocal(code) {
     const state = { ...emptyState(), ...asObject(parsed, emptyState()) };
     state.events = asArray(state.events).filter((item) => item && item.id);
     state.deletedIds = asArray(state.deletedIds);
+    state.tombstones = asObject(state.tombstones, {});
     return state;
-  } catch (error) {
+  } catch {
     return emptyState();
   }
 }
@@ -114,7 +129,7 @@ async function writeLocal(code, state) {
   if (!coupleDocId(code)) return;
   try {
     await AsyncStorage.setItem(storageKey(code), JSON.stringify(state || emptyState()));
-  } catch (error) {
+  } catch {
     // storage cheio ou indisponível: a tela ainda usa o estado em memória
   }
 }
@@ -188,10 +203,40 @@ export function stampEvent(prev, next, now = Date.now()) {
   return { ...next, updatedAt: now, fieldAt, fieldStamp: now };
 }
 
-export function mergeStates(local, remote) {
+/**
+ * SY-04: lápides com data { id: apagadoEm }. Mesmo id nos dois lados fica com a data mais antiga
+ * (os dois celulares chegam no mesmo valor). `deletedIds` sem data (versões antigas) ganha `now`
+ * na 1ª vez que aparece. Vence depois de TOMBSTONE_TTL_MS; saída com chaves em ordem fixa.
+ */
+export function mergeTombstones(left, right, now = Date.now()) {
+  const at = new Map();
+  const add = (id, time) => {
+    if (id === undefined || id === null || id === '') return;
+    const key = String(id);
+    const t = typeof time === 'number' && time > 0 ? time : now;
+    at.set(key, at.has(key) ? Math.min(at.get(key), t) : t);
+  };
+  [left, right].forEach((side) => {
+    Object.entries(asObject(side && side.tombstones, {})).forEach(([id, time]) => add(id, time));
+  });
+  [left, right].forEach((side) => {
+    asArray(side && side.deletedIds).forEach((id) => {
+      if (!at.has(String(id))) add(id, now);
+    });
+  });
+  const kept = [...at.entries()]
+    .filter(([, time]) => now - time <= TOMBSTONE_TTL_MS)
+    .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))
+    .slice(0, TOMBSTONE_MAX)
+    .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+  return Object.fromEntries(kept);
+}
+
+export function mergeStates(local, remote, now = Date.now()) {
   const left = asObject(local, emptyState());
   const right = asObject(remote, emptyState());
-  const deleted = new Set([...asArray(left.deletedIds), ...asArray(right.deletedIds)]);
+  const tombstones = mergeTombstones(left, right, now);
+  const deleted = new Set(Object.keys(tombstones));
   const map = new Map();
   [...asArray(left.events), ...asArray(right.events)].forEach((event) => {
     if (!event || !event.id || deleted.has(event.id)) return;
@@ -202,8 +247,10 @@ export function mergeStates(local, remote) {
     events: [...map.values()].sort(
       (a, b) => String(a.date || '').localeCompare(String(b.date || '')) || String(a.id).localeCompare(String(b.id))
     ),
-    deletedIds: [...deleted].slice(-80),
-    updatedAt: Math.max(left.updatedAt || 0, right.updatedAt || 0, Date.now()),
+    // a 1.x/2.0.2 só lê `deletedIds`: continua indo junto, em ordem fixa
+    deletedIds: Object.keys(tombstones),
+    tombstones,
+    updatedAt: Math.max(left.updatedAt || 0, right.updatedAt || 0, now),
     presence: mergePresence(left.presence, right.presence),
     pushTokens: mergePushTokens(left.pushTokens, right.pushTokens),
     ping: mergePing(left.ping, right.ping),
@@ -211,16 +258,56 @@ export function mergeStates(local, remote) {
   };
 }
 
-function sameEvents(a, b) {
+const byString = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
+/**
+ * Forma canônica só para comparar: chaves em ordem, listas com id ordenadas por id, listas de
+ * valores simples ordenadas. Sem isso, a mesma lista em ordem diferente nos dois celulares
+ * fazia cada um regravar a nuvem a cada pull, para sempre.
+ */
+function canonical(value) {
+  if (Array.isArray(value)) {
+    const items = value.map(canonical);
+    const keyed = items.length && items.every((it) => it && typeof it === 'object' && !Array.isArray(it) && 'id' in it);
+    if (keyed) {
+      return items
+        .map((it) => [String(it.id) + '\u0000' + JSON.stringify(it), it])
+        .sort((a, b) => byString(a[0], b[0]))
+        .map(([, it]) => it);
+    }
+    if (items.every((it) => it === null || typeof it !== 'object')) {
+      return items
+        .map((it) => [JSON.stringify(it === undefined ? null : it), it])
+        .sort((a, b) => byString(a[0], b[0]))
+        .map(([, it]) => it);
+    }
+    return items;
+  }
+  if (value && typeof value === 'object') {
+    const out = {};
+    Object.keys(value)
+      .sort()
+      .forEach((key) => {
+        out[key] = canonical(value[key]);
+      });
+    return out;
+  }
+  return value;
+}
+
+/** true = a nuvem já tem tudo o que o merge tem (não precisa subir). */
+export function sameSyncState(a, b) {
   try {
-    return (
-      JSON.stringify(asArray(a && a.events)) === JSON.stringify(asArray(b && b.events)) &&
-      JSON.stringify(asArray(a && a.deletedIds)) === JSON.stringify(asArray(b && b.deletedIds)) &&
-      JSON.stringify((a && a.presence) || {}) === JSON.stringify((b && b.presence) || {}) &&
-      JSON.stringify((a && a.pushTokens) || {}) === JSON.stringify((b && b.pushTokens) || {}) &&
-      JSON.stringify((a && a.ping) || null) === JSON.stringify((b && b.ping) || null) &&
-      JSON.stringify((a && a.bag) || {}) === JSON.stringify((b && b.bag) || {})
-    );
+    const pick = (s) => ({
+      events: asArray(s && s.events),
+      deletedIds: asArray(s && s.deletedIds),
+      tombstones: asObject(s && s.tombstones, {}),
+      presence: (s && s.presence) || {},
+      pushTokens: (s && s.pushTokens) || {},
+      ping: (s && s.ping) || null,
+      bag: (s && s.bag) || {},
+    });
+    return JSON.stringify(canonical(pick(a))) === JSON.stringify(canonical(pick(b)));
   } catch (_error) {
     return false;
   }
@@ -309,12 +396,13 @@ async function pull(code) {
   emitStatus('online');
   // merge com o local lido AGORA (não antes da rede), dentro da fila
   const merged = await updateLocal(code, (local) => mergeStates(local, remote));
-  if (!sameEvents(merged, remote)) await post(code, merged);
+  if (!sameSyncState(merged, remote)) await post(code, merged);
   return merged;
 }
 
 /** Grava local, avisa a tela e sobe já mesclado com a nuvem (não pisa no que o outro salvou). */
-async function push(code, mutate) {
+async function push(code, mutate, { activity = true } = {}) {
+  if (activity) markSyncActivity();
   const state = await updateLocal(code, (current) => {
     const next = asObject(mutate(current), emptyState());
     next.events = asArray(next.events);
@@ -375,6 +463,7 @@ export async function copyCouple(fromCode, toCode) {
     ...emptyState(),
     events: asArray(state.events),
     deletedIds: asArray(state.deletedIds),
+    tombstones: asObject(state.tombstones, {}),
     pushTokens: asObject(state.pushTokens),
     bag: mergeBag(state.bag, emptyBag()),
     updatedAt: Date.now(),
@@ -440,6 +529,26 @@ export function isMoved(code) {
   return movedCodes.has(coupleDocId(code));
 }
 
+export function markSyncActivity(at = Date.now()) {
+  lastActivityAt = at;
+}
+
+/**
+ * SY-05: espera até o próximo pull. Rápido (4s) logo depois de uma mudança, 15s com tudo parado,
+ * e, sem rede ou sem decifrar, dobra a cada falha até 60s (offline cada pull já gasta 10s de timeout).
+ */
+export function nextPollDelay({ status, failures = 0, sinceActivity = 0 } = {}) {
+  if (status === 'moved') return POLL_MAX_MS;
+  if (failures > 0) return Math.min(POLL_MAX_MS, POLL_FAST_MS * 2 ** failures);
+  return sinceActivity < POLL_IDLE_AFTER_MS ? POLL_FAST_MS : POLL_IDLE_MS;
+}
+
+function appIsActive() {
+  const current = AppState && AppState.currentState;
+  // web / estado desconhecido: trata como aberto
+  return !current || current === 'active';
+}
+
 export function subscribeEvents(code, onChange) {
   const id = coupleDocId(code);
   const list = localListeners.get(id) || [];
@@ -448,6 +557,7 @@ export function subscribeEvents(code, onChange) {
 
   let cancelled = false;
   let lastSig = '';
+  let lastContentSig = null;
 
   const emitIfChanged = (state) => {
     const list = asArray(state && state.events);
@@ -475,13 +585,20 @@ export function subscribeEvents(code, onChange) {
         )
         .sort()
         .join('|'),
-      presence.elias && presence.elias.lastSeenAt,
-      presence.erica && presence.erica.lastSeenAt,
       ping && ping.id,
       JSON.stringify((state && state.bag) || {}),
     ].join('::');
-    if (sig === lastSig) return;
-    lastSig = sig;
+    // presença muda a cada 25s com o app aberto: não conta como "mexeram em algo"
+    const contentSig = sig;
+    const full = [
+      contentSig,
+      presence.elias && presence.elias.lastSeenAt,
+      presence.erica && presence.erica.lastSeenAt,
+    ].join('::');
+    if (lastContentSig !== null && contentSig !== lastContentSig) markSyncActivity();
+    lastContentSig = contentSig;
+    if (full === lastSig) return;
+    lastSig = full;
     runSafe(() => onChange(list, state || emptyState()));
   };
 
@@ -494,9 +611,19 @@ export function subscribeEvents(code, onChange) {
     });
 
   let inFlight = false;
-  const tick = async () => {
-    // offline cada pull espera o timeout (10s): sem trava os ticks de 4s se empilhavam
-    if (inFlight || cancelled) return;
+  let timer = null;
+  let failures = 0;
+
+  const schedule = (ms) => {
+    if (timer) clearTimeout(timer);
+    timer = null;
+    if (!cancelled && appIsActive()) timer = setTimeout(tick, ms);
+  };
+
+  // um pull por vez; o próximo só é marcado quando este termina (nada se empilha offline)
+  async function tick() {
+    timer = null;
+    if (inFlight || cancelled || !appIsActive()) return;
     inFlight = true;
     try {
       const state = await pull(code);
@@ -506,14 +633,33 @@ export function subscribeEvents(code, onChange) {
     } finally {
       inFlight = false;
     }
-  };
+    const status = cloudStatus();
+    failures = status === 'offline' || status === 'error' ? failures + 1 : 0;
+    schedule(nextPollDelay({ status, failures, sinceActivity: Date.now() - lastActivityAt }));
+  }
+
+  // segundo plano: para de puxar; ao voltar pro app, puxa na hora e volta ao ritmo rápido
+  const appSub =
+    AppState && typeof AppState.addEventListener === 'function'
+      ? AppState.addEventListener('change', (next) => {
+          if (next === 'active') {
+            failures = 0;
+            markSyncActivity();
+            schedule(0);
+          } else if (timer) {
+            clearTimeout(timer);
+            timer = null;
+          }
+        })
+      : null;
 
   tick();
-  const timer = setInterval(tick, 4000);
 
   return () => {
     cancelled = true;
-    if (timer) clearInterval(timer);
+    if (timer) clearTimeout(timer);
+    timer = null;
+    if (appSub && typeof appSub.remove === 'function') appSub.remove();
     const next = (localListeners.get(id) || []).filter((cb) => cb !== onChange);
     localListeners.set(id, next);
   };
@@ -543,6 +689,7 @@ export async function removeEvent(code, eventId) {
     ...current,
     events: current.events.filter((item) => item.id !== eventId),
     deletedIds: [...new Set([...current.deletedIds, eventId])],
+    tombstones: { ...asObject(current.tombstones, {}), [eventId]: Date.now() },
     updatedAt: Date.now(),
   }));
 }
@@ -553,11 +700,15 @@ export async function touchPresence(code, whoId) {
   if (!coupleDocId(code) || (whoId !== 'elias' && whoId !== 'erica')) return null;
   const now = Date.now();
   const stamp = { lastSeenAt: now, onlineUntil: now + ONLINE_MS };
-  const merged = await push(code, (current) => ({
-    ...current,
-    presence: { ...(current.presence || {}), [whoId]: stamp },
-    updatedAt: now,
-  }));
+  const merged = await push(
+    code,
+    (current) => ({
+      ...current,
+      presence: { ...(current.presence || {}), [whoId]: stamp },
+      updatedAt: now,
+    }),
+    { activity: false }
+  );
   emitLocal(code, merged);
   return merged;
 }

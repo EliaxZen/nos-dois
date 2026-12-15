@@ -23,7 +23,6 @@ import {
   coupleDocId,
   coupleKeyId,
   createCoupleCode,
-  createLegacyCoupleCode,
   formatCoupleCode,
   inviteLink,
   isStrongCode,
@@ -40,7 +39,7 @@ import { mergeQuiz, nextQuizQuestion, QUIZ, quizResults, quizWaiting } from '../
 import { formatSeenAgo, isOnline, presenceLine, shouldAnnouncePing, syncLine } from '../src/lib/presence.js';
 import { explainCoupleCode, explainPairNetworkError } from '../src/lib/pairCode.js';
 import { answeredHistory, QUESTION_DECKS, questionForDate, questionOfDay } from '../src/lib/dailyQuestions.js';
-import { seasonAccent } from '../src/lib/seasonTheme.js';
+import { milestoneToday, resolveSeasonKey, seasonAccent, SEASON_KEYS } from '../src/lib/seasonTheme.js';
 import {
   dailyStreak,
   daysUntil,
@@ -64,13 +63,33 @@ import {
   copyCouple,
   mergeEvent,
   mergeStates,
+  mergeTombstones,
+  nextPollDelay,
   patchBag,
+  POLL_FAST_MS,
+  POLL_IDLE_MS,
+  POLL_MAX_MS,
+  sameSyncState,
+  TOMBSTONE_TTL_MS,
   resyncCouple,
   rotateCouple,
   saveEvent,
   stampEvent,
 } from '../src/lib/sync.js';
-import { colors, otherPerson, people, personColor, personName } from '../src/theme/index.js';
+import {
+  colors,
+  getScheme,
+  otherPerson,
+  palettes,
+  people,
+  personColor,
+  personName,
+  setScheme,
+  solidOf,
+  themedStyles,
+  type,
+} from '../src/theme/index.js';
+import { resolveScheme } from '../src/theme/scheme.js';
 import { isNewerVersion } from '../src/lib/version.js';
 
 const results = [];
@@ -128,16 +147,11 @@ const cases = [
     assert.equal(data, null);
   }),
 
-  test('código do casal: gera e normaliza 6 chars', () => {
-    const code = createLegacyCoupleCode();
-    assert.match(code, /^[A-Z0-9]{3}-[A-Z0-9]{3}$/);
+  test('código curto legado: só normaliza (casais antigos seguem lendo o doc)', () => {
     assert.equal(normalizeCoupleCode('abc-def'), 'ABC-DEF');
     assert.equal(normalizeCoupleCode('  abcdef  '), 'ABC-DEF');
     assert.equal(coupleDocId('abc-def'), 'ABCDEF');
     assert.equal(normalizeCoupleCode('xx'), 'XX');
-    assert.equal(/\d{4}|expir|ttl/i.test(code), false);
-    const later = createLegacyCoupleCode();
-    assert.match(later, /^[A-Z0-9]{3}-[A-Z0-9]{3}$/);
   }),
 
   test('prefs: merge ignora lixo e completa padrão', () => {
@@ -219,9 +233,12 @@ const cases = [
     assert.equal(describeWeather(61).kind, 'rain');
     assert.equal(describeWeather(95).kind, 'storm');
     assert.equal(describeWeather('x').kind, 'cloud');
-    assert.match(planTip({ kind: 'rain', rainChance: 80 }), /chuva/i);
+    assert.match(planTip({ kind: 'rain', rainChance: 80 }), /chuva|chover/i);
     assert.match(planTip({ kind: 'sun' }), /Sol/);
     assert.equal(planTip(null), '');
+    assert.match(planTip({ kind: 'sun', max: 35 }, '2026-12-14'), /calor|Sol forte/);
+    assert.match(planTip({ kind: 'sun', max: 12 }, '2026-12-14'), /frio|fresquinho/i);
+    assert.equal(planTip({ kind: 'rain' }, '2026-12-14'), planTip({ kind: 'rain' }, '2026-12-14'));
   }),
 
   test('cidade: slug e lista com litoral', () => {
@@ -309,12 +326,22 @@ const cases = [
       empty: {},
     });
     assert.ok(sun.sun && sun.sun.sunrise);
+  }),
 
-    const alerts = await fetchJson('https://radarmeteorologico.com.br/api/v1/alertas?uf=SP', {
-      timeoutMs: 15000,
-      empty: {},
-    });
-    assert.ok(alerts && (Array.isArray(alerts.alertas) || alerts.total != null));
+  netTest('Radar meteorológico: alertas do INMET (SP)', async () => {
+    // serviço de terceiros: fora do ar, bloqueado ou resposta que não é JSON vira "skip", não FAIL
+    let alerts;
+    try {
+      alerts = await fetchJson('https://radarmeteorologico.com.br/api/v1/alertas?uf=SP', {
+        timeoutMs: 15000,
+        empty: {},
+      });
+    } catch (error) {
+      if (isNetworkError(error) || /^http \d{3}$/.test((error && error.message) || '')) return 'skip';
+      throw error;
+    }
+    if (!alerts || typeof alerts !== 'object' || Object.keys(alerts).length === 0) return 'skip';
+    assert.ok(Array.isArray(alerts.alertas) || alerts.total != null, 'formato de alertas mudou');
   }),
 
   netTest('MantleDB do casal responde', async () => {
@@ -344,9 +371,6 @@ const cases = [
 
   test('código: sem I O 0 1 e lixo vira vazio', () => {
     for (let i = 0; i < 40; i += 1) {
-      const raw = createLegacyCoupleCode().replace('-', '');
-      assert.equal(/[IO01]/.test(raw), false);
-      assert.equal(raw.length, 6);
       assert.equal(/[IO01]/.test(createCoupleCode()), false);
     }
     assert.equal(coupleDocId('@@@'), '');
@@ -683,9 +707,13 @@ const cases = [
 
   test('pairCode: valida código e timeout vira "sem internet"', () => {
     assert.equal(explainCoupleCode('').ok, false);
-    assert.match(explainCoupleCode('abc').message, /faltam 3/);
+    assert.match(explainCoupleCode('abc').message, /faltam 23/);
     assert.equal(explainCoupleCode('abc-def-g').ok, false);
-    assert.deepEqual(explainCoupleCode(' abc def '), { ok: true, code: 'ABC-DEF', message: '' });
+    const legacy = explainCoupleCode(' abc def ');
+    assert.equal(legacy.ok, false);
+    assert.match(legacy.message, /código antigo/);
+    const strong = createCoupleCode();
+    assert.deepEqual(explainCoupleCode(inviteLink(strong)), { ok: true, code: strong, message: '' });
     assert.match(explainPairNetworkError({ message: 'This operation was aborted' }, 'Érica'), /Sem internet/);
     assert.match(explainPairNetworkError({ message: 'Network request failed' }), /Sem internet/);
     assert.match(explainPairNetworkError(null, 'Érica'), /Érica/);
@@ -731,6 +759,117 @@ const cases = [
     assert.equal(seasonAccent('auto', new Date(2026, 0, 10)).label, 'verão');
     assert.equal(seasonAccent('auto', new Date(2026, 6, 10)).label, 'inverno');
     assert.equal(seasonAccent('anniversary').label, 'nosso dia');
+  }),
+
+  test('estação: cada uma tem cor própria (topo, fundo e marca-texto), no claro e no escuro', () => {
+    const keys = SEASON_KEYS.filter((k) => k !== 'auto');
+    try {
+      for (const scheme of ['light', 'dark']) {
+        setScheme(scheme);
+        const sigs = keys.map((k) => JSON.stringify(seasonAccent(k).hero));
+        assert.equal(new Set(sigs).size, keys.length, `topos repetidos no ${scheme}`);
+        const marks = keys.map((k) => seasonAccent(k).mark);
+        assert.equal(new Set(marks).size, keys.length, `marca-texto repetido no ${scheme}`);
+        keys.forEach((k) => assert.equal(seasonAccent(k).blobs.length, 3));
+      }
+    } finally {
+      setScheme('light');
+    }
+  }),
+
+  test('estação: "nosso dia" entra sozinho no dia de um marco', () => {
+    const date = new Date(2027, 2, 14, 10);
+    const love = [{ id: 'a', title: 'Namoro', date: '2024-03-14', kind: 'love' }];
+    assert.equal(resolveSeasonKey('auto', date, love), 'anniversary');
+    assert.equal(milestoneToday(love, date).title, 'Namoro');
+    // data exata de um marco qualquer também vale
+    assert.equal(
+      resolveSeasonKey('auto', date, [{ title: 'Viagem', date: '2027-03-14', kind: 'trip' }]),
+      'anniversary'
+    );
+    // marco de outro tipo não repete todo ano; apagado não conta
+    assert.equal(resolveSeasonKey('auto', date, [{ title: 'Viagem', date: '2025-03-14', kind: 'trip' }]), 'autumn');
+    assert.equal(resolveSeasonKey('auto', date, [{ ...love[0], deleted: true }]), 'autumn');
+    // escolha manual vence o automático
+    assert.equal(resolveSeasonKey('winter', date, love), 'winter');
+  }),
+
+  test('VT-01: automático escurece das 19h às 6h', () => {
+    assert.equal(resolveScheme('auto', new Date(2026, 11, 14, 18, 59)), 'light');
+    assert.equal(resolveScheme('auto', new Date(2026, 11, 14, 19, 0)), 'dark');
+    assert.equal(resolveScheme('auto', new Date(2026, 11, 15, 5, 59)), 'dark');
+    assert.equal(resolveScheme('auto', new Date(2026, 11, 15, 6, 0)), 'light');
+    assert.equal(resolveScheme('dark', new Date(2026, 11, 14, 12)), 'dark');
+    assert.equal(resolveScheme('light', new Date(2026, 11, 14, 23)), 'light');
+    assert.equal(resolveScheme('qualquer', new Date(2026, 11, 14, 12)), 'light');
+  }),
+
+  test('VT-01: cores, texto e estilos acompanham o tema ativo', () => {
+    const sheet = themedStyles(() => ({ box: { backgroundColor: colors.bg, color: type.body.color } }));
+    try {
+      setScheme('light');
+      assert.equal(sheet.box.backgroundColor, palettes.light.bg);
+      assert.equal(sheet.box.color, palettes.light.ink);
+      setScheme('dark');
+      assert.equal(getScheme(), 'dark');
+      assert.equal(colors.ink, palettes.dark.ink);
+      assert.equal(sheet.box.backgroundColor, palettes.dark.bg);
+      assert.equal(sheet.box.color, palettes.dark.ink);
+      assert.deepEqual(Object.keys({ ...sheet }), ['box']);
+      // cor de cada pessoa é a mesma nos dois temas; fundo sólido continua com texto branco AA
+      assert.equal(people.elias.color, colors.lilac);
+      assert.equal(solidOf(colors.teal), palettes.dark.tealSolid);
+      assert.equal(solidOf(colors.roseDark), palettes.dark.roseSolid);
+    } finally {
+      setScheme('light');
+    }
+    assert.deepEqual(Object.keys(palettes.dark).sort(), Object.keys(palettes.light).sort());
+  }),
+
+  test('VT-01: contraste AA nos dois temas (texto, destaques, botões e topo de cada estação)', () => {
+    const lum = (hex) => {
+      const n = hex.replace('#', '');
+      const [r, g, b] = [0, 2, 4].map((i) => parseInt(n.slice(i, i + 2), 16) / 255);
+      const f = (c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+      return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+    };
+    const ratio = (a, b) => {
+      const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m);
+      return (x + 0.05) / (y + 0.05);
+    };
+    const bad = [];
+    const need = (fg, bg, min, why) => {
+      const r = ratio(fg, bg);
+      if (r < min) bad.push(`${why}: ${fg} sobre ${bg} = ${r.toFixed(2)}`);
+    };
+    try {
+      for (const scheme of ['light', 'dark']) {
+        setScheme(scheme);
+        const p = palettes[scheme];
+        const papers = ['bg', 'card', 'soft', 'blush', 'peach', 'mist', 'lilacSoft', 'okSoft', 'alertSoft', 'warnSoft'];
+        papers.forEach((bg) => need(p.ink, p[bg], 7, `${scheme} ink/${bg}`));
+        ['bg', 'card', 'soft'].forEach((bg) => need(p.muted, p[bg], 4.5, `${scheme} muted/${bg}`));
+        ['roseDark', 'lilacDark', 'teal', 'goldDark', 'warnInk', 'danger'].forEach((fg) =>
+          ['bg', 'card'].forEach((bg) => need(p[fg], p[bg], 4.5, `${scheme} ${fg}/${bg}`))
+        );
+        need(p.roseDark, p.blush, 4.5, `${scheme} roseDark/blush`);
+        need(p.teal, p.okSoft, 4.5, `${scheme} teal/okSoft`);
+        need(p.warnInk, p.warnSoft, 4.5, `${scheme} warnInk/warnSoft`);
+        need(p.danger, p.alertSoft, 4.5, `${scheme} danger/alertSoft`);
+        ['roseSolid', 'lilacSolid', 'goldSolid', 'tealSolid', 'dangerSolid'].forEach((bg) =>
+          need(p.white, p[bg], 4.5, `${scheme} branco/${bg}`)
+        );
+        ['rose', 'gold', 'lilac'].forEach((bg) => need(p.onPop, p[bg], 4.5, `${scheme} onPop/${bg}`));
+        need(p.inkOn, p.ink, 7, `${scheme} inkOn/ink`);
+        need(p.gold, p.codeBg, 7, `${scheme} código`);
+        SEASON_KEYS.filter((k) => k !== 'auto').forEach((k) =>
+          seasonAccent(k).hero.forEach((c) => need(p.ink, c, 4.5, `${scheme} topo ${k}`))
+        );
+      }
+    } finally {
+      setScheme('light');
+    }
+    assert.equal(bad.length, 0, bad.join('\n'));
   }),
 
   test('bag: item apagado não ressuscita com a cópia velha do outro', () => {
@@ -905,6 +1044,69 @@ const cases = [
       globalThis.fetch = realFetch;
     }
   }),
+  test('SY-04: lista em ordem diferente nos dois celulares não regrava a nuvem para sempre', () => {
+    const run = (a, b) => {
+      let remote = { events: [], deletedIds: [] };
+      let posts = 0;
+      const devices = [a, b];
+      for (let round = 0; round < 10; round += 1) {
+        for (let i = 0; i < 2; i += 1) {
+          devices[i] = mergeStates(devices[i], remote);
+          if (!sameSyncState(devices[i], remote)) {
+            remote = JSON.parse(JSON.stringify(devices[i]));
+            posts += 1;
+          }
+        }
+      }
+      return posts;
+    };
+    // cada um apagou uma coisa offline
+    assert.ok(run({ events: [], deletedIds: ['x'] }, { events: [], deletedIds: ['y'] }) <= 2);
+    // cada um adicionou um desejo offline
+    const wish = (id) => ({ events: [], deletedIds: [], bag: { wishlist: [{ id, title: id, updatedAt: 1 }] } });
+    assert.ok(run(wish('w1'), wish('w2')) <= 2);
+    // mudança de verdade ainda sobe
+    assert.equal(sameSyncState({ events: [{ id: 'a', title: '1' }] }, { events: [{ id: 'a', title: '2' }] }), false);
+  }),
+
+  test('SY-04: lápide vale 90 dias, não some depois de 80 exclusões', () => {
+    const now = Date.UTC(2026, 11, 4);
+    const day = 24 * 60 * 60 * 1000;
+    const tombstones = {};
+    for (let i = 0; i < 120; i += 1) tombstones[`e${i}`] = now - i * 60_000;
+    const mine = { events: [], deletedIds: [], tombstones };
+    // celular que ficou dias offline ainda tem o 1º plano apagado
+    const stale = { events: [{ id: 'e119', title: 'apagado faz tempo', updatedAt: 1 }], deletedIds: [] };
+    const merged = mergeStates(mine, stale, now);
+    assert.equal(merged.events.length, 0, 'não ressuscita');
+    assert.equal(Object.keys(merged.tombstones).length, 120);
+    assert.deepEqual(merged.deletedIds, [...merged.deletedIds].sort(), 'ordem fixa');
+
+    const old = mergeTombstones({ tombstones: { a: now - 89 * day, b: now - 91 * day } }, null, now);
+    assert.deepEqual(Object.keys(old), ['a'], 'vence depois de 90 dias');
+    assert.ok(TOMBSTONE_TTL_MS === 90 * day);
+  }),
+
+  test('SY-04: deletedIds da versão antiga ganha data uma vez e a mais antiga vence', () => {
+    const t0 = 1_000_000;
+    const legacy = mergeTombstones({ deletedIds: ['x'] }, { deletedIds: ['x', 'y'] }, t0);
+    assert.deepEqual(legacy, { x: t0, y: t0 });
+    // versão antiga regravou só deletedIds: a data que já conhecemos não é renovada
+    const again = mergeTombstones({ tombstones: legacy }, { deletedIds: ['x', 'y'] }, t0 + 5000);
+    assert.deepEqual(again, { x: t0, y: t0 });
+    // mesma lápide com datas diferentes nos dois: os dois ficam com a menor
+    assert.deepEqual(mergeTombstones({ tombstones: { z: 5 + t0 } }, { tombstones: { z: 3 + t0 } }, t0), { z: 3 + t0 });
+  }),
+
+  test('SY-05: polling rápido depois de mudança, lento parado, backoff offline', () => {
+    assert.equal(nextPollDelay({ status: 'online', sinceActivity: 1000 }), POLL_FAST_MS);
+    assert.equal(nextPollDelay({ status: 'online', sinceActivity: 120_000 }), POLL_IDLE_MS);
+    assert.equal(nextPollDelay({ status: 'offline', failures: 1 }), 8000);
+    assert.equal(nextPollDelay({ status: 'offline', failures: 2 }), 16000);
+    assert.equal(nextPollDelay({ status: 'error', failures: 9 }), POLL_MAX_MS);
+    assert.equal(nextPollDelay({ status: 'moved' }), POLL_MAX_MS);
+  }),
+
   test('QA-01: crypto ida e volta, chave errada e adulteração falham (curto e forte)', async () => {
     const state = { events: [{ id: 'a', title: 'jantar ❤ à luz de vela' }], deletedIds: [], bag: {} };
     for (const code of ['ABC-234', createCoupleCode()]) {
@@ -1212,9 +1414,16 @@ const cases = [
     assert.equal(picks[0].meta.title, 'Plano de vocês');
     assert.equal(pickGeofenceRegions(events, today, { max: 2 }).length, 2);
     assert.deepEqual(pickGeofenceRegions(events, 'lixo'), []);
-    const many = Array.from({ length: 30 }, (_, i) => ({ id: `e${i}`, date: at(1 + (i % 10)), repeat: 'once', ...place }));
+    const many = Array.from({ length: 30 }, (_, i) => ({
+      id: `e${i}`,
+      date: at(1 + (i % 10)),
+      repeat: 'once',
+      ...place,
+    }));
     assert.equal(pickGeofenceRegions(many, today).length, GEO_MAX_REGIONS);
-    const daily = pickGeofenceRegions([{ id: 'd', date: today, repeat: 'daily', title: 'D', ...place }], today, { max: 100 });
+    const daily = pickGeofenceRegions([{ id: 'd', date: today, repeat: 'daily', title: 'D', ...place }], today, {
+      max: 100,
+    });
     assert.ok(daily.length >= 14 && daily.length <= 15, 'série diária cabe só no horizonte');
   }),
   test('UP-01: versão do release do GitHub compara número a número', () => {

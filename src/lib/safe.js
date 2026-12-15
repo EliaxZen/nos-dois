@@ -2,7 +2,7 @@ export function parseJson(raw, fallback) {
   if (raw == null || raw === '') return fallback;
   try {
     return JSON.parse(raw);
-  } catch (error) {
+  } catch {
     return fallback;
   }
 }
@@ -40,7 +40,7 @@ export async function fetchJson(url, options = {}) {
 export function runSafe(fn) {
   try {
     fn();
-  } catch (error) {
+  } catch {
     // não deixa um listener derrubar o app
   }
 }
@@ -48,7 +48,7 @@ export function runSafe(fn) {
 export async function runSafeAsync(fn, fallback) {
   try {
     return await fn();
-  } catch (error) {
+  } catch {
     return fallback;
   }
 }

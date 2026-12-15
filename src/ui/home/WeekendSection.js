@@ -1,8 +1,8 @@
 import React from 'react';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { Platform, Text, View } from 'react-native';
 import { formatLong } from '../../lib/dates';
 import { openEventForm } from '../../lib/navigate';
-import { colors, radius, shadow, space, type } from '../../theme';
+import { colors, radius, shadow, space, themedStyles, type } from '../../theme';
 import { ListEnter, PressableScale } from '../motion';
 import { EventCard, SectionTitle } from '../primitives';
 
@@ -67,7 +67,7 @@ export default function WeekendSection({ weekend, weekendItems, forecastDays, se
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   weekend: {
     backgroundColor: colors.card,
     borderRadius: radius.lg,
@@ -97,4 +97,4 @@ const styles = StyleSheet.create({
   dayLabel: { ...type.label, color: colors.ink, flexShrink: 1 },
   daySky: { ...type.caption, color: colors.teal, flexShrink: 1 },
   emptyDay: { ...type.meta, marginBottom: space.sm },
-});
+}));

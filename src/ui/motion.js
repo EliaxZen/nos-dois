@@ -4,7 +4,6 @@ import { Ionicons } from '@expo/vector-icons';
 import Animated, {
   cancelAnimation,
   Easing,
-  FadeInDown,
   LinearTransition,
   useAnimatedScrollHandler,
   useAnimatedStyle,
@@ -13,18 +12,109 @@ import Animated, {
   withDelay,
   withRepeat,
   withSequence,
+  withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import { colors, motion, radius as radii, space } from '../theme';
+import { colors, motion, radius as radii, space, themedStyles } from '../theme';
 import { webPressStyle } from './webChrome';
+import { hapticRigid } from '../lib/haptics';
 
 const EASE_OUT = Easing.bezier(...motion.easeOut);
 
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+/** Lê a sombra dura do estilo ('3px 3px 0px #141210') para o botão afundar nela. */
+function hardShadowOf(style) {
+  const flat = StyleSheet.flatten(style) || {};
+  const raw = flat.boxShadow;
+  if (typeof raw !== 'string') return null;
+  const m = /^\s*(-?\d+(?:\.\d+)?)px\s+(-?\d+(?:\.\d+)?)px\s+0(?:px)?\s+(.+?)\s*$/.exec(raw);
+  if (!m) return null;
+  return { x: Number(m[1]), y: Number(m[2]), color: m[3] };
+}
+
+function runSafe(onPress, event) {
+  if (!onPress) return;
+  try {
+    onPress(event);
+  } catch (_error) {
+    // clique não pode derrubar a tela
+  }
+}
+
 /**
- * Press com scale. O `style` (tamanho, fundo, borda) fica no Pressable.
- * O Animated.View só aplica transform — sem roubar layout dos filhos.
+ * Press estilo iOS + neo-brutalista: ao encostar, o bloco afunda até a sombra dura com mola
+ * (sem quique); ao soltar, volta com mola de borracha (passa um tiquinho e assenta).
+ * Sem sombra no estilo, só encolhe. Reduced motion = afunda/volta seco.
  */
-export function PressableScale({
+function PressableScaleNative({
+  children,
+  onPress,
+  style,
+  disabled,
+  scaleTo = motion.pressScale,
+  center = false,
+  accessibilityRole = 'button',
+  onPressIn,
+  onPressOut,
+  onLongPress,
+  ...rest
+}) {
+  const reduce = useReducedMotion();
+  // p: 0 = parado, 1 = afundado na sombra, negativo = levantado (long-press: a sombra cresce)
+  const p = useSharedValue(0);
+  const hard = hardShadowOf(style);
+  const sx = hard ? hard.x : 0;
+  const sy = hard ? hard.y : 0;
+  const shadowColor = hard ? hard.color : null;
+  const squish = 1 - scaleTo;
+
+  const animatedStyle = useAnimatedStyle(() => {
+    const v = p.get();
+    const out = {
+      transform: [{ translateX: sx * v }, { translateY: sy * v }, { scale: 1 - squish * v }],
+    };
+    if (shadowColor) {
+      const k = Math.max(0, 1 - v);
+      out.boxShadow = `${(sx * k).toFixed(2)}px ${(sy * k).toFixed(2)}px 0px ${shadowColor}`;
+    }
+    return out;
+  }, [sx, sy, shadowColor, squish]);
+
+  return (
+    <AnimatedPressable
+      {...rest}
+      accessibilityRole={accessibilityRole}
+      accessibilityState={{ disabled: !!disabled, ...(rest.accessibilityState || {}) }}
+      disabled={disabled}
+      style={[!center ? styles.stretchSelf : styles.pressCenter, style, animatedStyle]}
+      onPress={(event) => runSafe(onPress, event)}
+      onLongPress={
+        onLongPress
+          ? (event) => {
+              hapticRigid();
+              p.set(reduce ? 0 : withSpring(-0.7, motion.spring.lift));
+              runSafe(onLongPress, event);
+            }
+          : undefined
+      }
+      onPressIn={(event) => {
+        if (onPressIn) onPressIn(event);
+        if (disabled) return;
+        p.set(reduce ? 1 : withSpring(1, motion.spring.press));
+      }}
+      onPressOut={(event) => {
+        if (onPressOut) onPressOut(event);
+        p.set(reduce ? 0 : withSpring(0, motion.spring.release));
+      }}
+    >
+      <View style={center ? styles.scaleCenter : styles.scaleStretch}>{children}</View>
+    </AnimatedPressable>
+  );
+}
+
+/** Web: mantém o press por CSS (hover levanta, press afunda) — molas de UI-thread não valem a pena lá. */
+function PressableScaleWeb({
   children,
   onPress,
   style,
@@ -47,22 +137,15 @@ export function PressableScale({
       accessibilityRole={accessibilityRole}
       accessibilityState={{ disabled: !!disabled, ...(rest.accessibilityState || {}) }}
       disabled={disabled}
-      {...(Platform.OS === 'web' ? { dataSet: { focusable: 'true', ...(rest.dataSet || {}) } } : null)}
+      dataSet={{ focusable: 'true', ...(rest.dataSet || {}) }}
       style={(state) => [
-        !center ? { alignSelf: 'stretch' } : null,
+        !center ? styles.stretchSelf : null,
         center ? styles.pressCenter : null,
         typeof style === 'function' ? style(state) : style,
         webPressStyle(state, disabled),
         state.pressed && !disabled ? styles.sunk : null,
       ]}
-      onPress={(event) => {
-        if (!onPress) return;
-        try {
-          onPress(event);
-        } catch (_error) {
-          // clique não pode derrubar a tela
-        }
-      }}
+      onPress={(event) => runSafe(onPress, event)}
       onPressIn={() => {
         if (disabled || reduce) return;
         scale.set(withTiming(scaleTo, { duration: motion.pressMs, easing: EASE_OUT }));
@@ -72,7 +155,7 @@ export function PressableScale({
           scale.set(1);
           return;
         }
-        scale.set(withTiming(1, { duration: motion.pressMs, easing: EASE_OUT }));
+        scale.set(withSpring(1, motion.spring.release));
       }}
     >
       <Animated.View style={[animatedStyle, center ? styles.scaleCenter : styles.scaleStretch]}>
@@ -82,22 +165,110 @@ export function PressableScale({
   );
 }
 
+export const PressableScale = Platform.OS === 'web' ? PressableScaleWeb : PressableScaleNative;
+
+/**
+ * Entrada estilo iOS: aparece subindo uns pixels e crescendo de 98% → 100% com mola suave.
+ * Worklet próprio (em vez de FadeInDown) para a distância ficar curta, como no sistema.
+ */
+function riseIn(delay = 0, distance = motion.enterDistance) {
+  const cfg = motion.spring.smooth;
+  const fadeMs = motion.enterMs;
+  return () => {
+    'worklet';
+    return {
+      initialValues: { opacity: 0, transform: [{ translateY: distance }, { scale: 0.98 }] },
+      animations: {
+        opacity: withDelay(delay, withTiming(1, { duration: fadeMs })),
+        transform: [
+          { translateY: withDelay(delay, withSpring(0, cfg)) },
+          { scale: withDelay(delay, withSpring(1, cfg)) },
+        ],
+      },
+    };
+  };
+}
+
+/** Saída curta e sem drama: some encolhendo de leve (como uma linha apagada no iOS). */
+function sinkOut() {
+  const ms = motion.exitMs;
+  return () => {
+    'worklet';
+    return {
+      initialValues: { opacity: 1, transform: [{ scale: 1 }] },
+      animations: {
+        opacity: withTiming(0, { duration: ms }),
+        transform: [{ scale: withTiming(0.96, { duration: ms }) }],
+      },
+    };
+  };
+}
+
+/**
+ * Número/texto curto que rola ao trocar (como o contentTransition(.numericText) do iOS):
+ * o novo sobe de baixo, o velho sai por cima. Subindo o valor rola para cima; descendo, para baixo.
+ */
+export function RollingText({ value, style, ...rest }) {
+  const reduce = useReducedMotion();
+  // estado derivado (padrão do React): guarda o valor anterior e a direção do rolo
+  const [roll, setRoll] = React.useState({ value, dir: 1 });
+  if (roll.value !== value) {
+    const a = Number(roll.value);
+    const b = Number(value);
+    setRoll({ value, dir: Number.isFinite(a) && Number.isFinite(b) && b < a ? -1 : 1 });
+  }
+  if (reduce) {
+    return (
+      <Animated.Text style={style} {...rest}>
+        {value}
+      </Animated.Text>
+    );
+  }
+  const d = roll.dir * 10;
+  const cfg = motion.spring.snappy;
+  const ms = motion.exitMs;
+  const entering = () => {
+    'worklet';
+    return {
+      initialValues: { opacity: 0, transform: [{ translateY: d }] },
+      animations: { opacity: withTiming(1, { duration: ms }), transform: [{ translateY: withSpring(0, cfg) }] },
+    };
+  };
+  const exiting = () => {
+    'worklet';
+    return {
+      initialValues: { opacity: 1, transform: [{ translateY: 0 }] },
+      animations: {
+        opacity: withTiming(0, { duration: ms }),
+        transform: [{ translateY: withTiming(-d, { duration: ms }) }],
+      },
+    };
+  };
+  return (
+    <Animated.Text key={String(value)} entering={entering} exiting={exiting} style={style} {...rest}>
+      {value}
+    </Animated.Text>
+  );
+}
+
+/** Reacomodar vizinhos quando um item entra/sai: mola suave, sem quique. */
+export const settleLayout = LinearTransition.springify()
+  .duration(motion.spring.smooth.duration)
+  .dampingRatio(motion.spring.smooth.dampingRatio);
+
 export function FadeIn({ children, delay = 0, style, replayKey }) {
   const reduce = useReducedMotion();
   if (reduce) {
     return <View style={style}>{children}</View>;
   }
   return (
-    <Animated.View
-      key={replayKey == null ? undefined : String(replayKey)}
-      entering={FadeInDown.duration(motion.enterMs).delay(delay).easing(EASE_OUT)}
-      style={style}
-    >
+    <Animated.View key={replayKey == null ? undefined : String(replayKey)} entering={riseIn(delay)} style={style}>
       {children}
     </Animated.View>
   );
 }
 
+/** Item de lista: entra em cascata, sai encolhendo e os vizinhos deslizam para o lugar. */
 export function ListEnter({ children, index = 0, style }) {
   const reduce = useReducedMotion();
   if (reduce) {
@@ -105,9 +276,9 @@ export function ListEnter({ children, index = 0, style }) {
   }
   return (
     <Animated.View
-      entering={FadeInDown.duration(motion.enterMs)
-        .delay(Math.min(index * motion.staggerMs, motion.staggerMaxMs))
-        .easing(EASE_OUT)}
+      entering={riseIn(Math.min(index * motion.staggerMs, motion.staggerMaxMs))}
+      exiting={sinkOut()}
+      layout={settleLayout}
       style={style}
     >
       {children}
@@ -317,7 +488,7 @@ export function SettleIn({ children, delay = 0, style }) {
     return <View style={style}>{children}</View>;
   }
   return (
-    <Animated.View entering={FadeInDown.duration(motion.enterMs).delay(delay).easing(EASE_OUT)} style={style}>
+    <Animated.View entering={riseIn(delay)} style={style}>
       {children}
     </Animated.View>
   );
@@ -352,7 +523,7 @@ export function ScreenExit({ children, active }) {
   return <Animated.View style={anim}>{children}</Animated.View>;
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   confettiLayer: { position: 'absolute', top: 0, left: 0, right: 0, height: 0, alignItems: 'center', zIndex: 10 },
   confetti: { position: 'absolute', top: 0, borderWidth: 1.5, borderColor: colors.line },
   // neo-brutalista: ao tocar, o bloco desce até a sombra dura (que some)
@@ -368,7 +539,8 @@ const styles = StyleSheet.create({
   scaleStretch: {
     alignSelf: 'stretch',
   },
-});
+  stretchSelf: { alignSelf: 'stretch' },
+}));
 
 const CONFETTI_COLORS = [colors.rose, colors.lilac, colors.gold, colors.teal];
 const playedCelebrations = new Set();
@@ -442,13 +614,16 @@ export function MorphView({ children, style }) {
   const reduce = useReducedMotion();
   if (reduce) return <View style={style}>{children}</View>;
   return (
-    <Animated.View layout={LinearTransition.duration(motion.enterMs).easing(EASE_OUT)} style={style}>
+    <Animated.View layout={settleLayout} style={style}>
       {children}
     </Animated.View>
   );
 }
 
-/** AN-10: hero da Home sobe mais devagar que o scroll (parallax leve). Reduced motion = parado. */
+/**
+ * AN-10: hero da Home sobe mais devagar que o scroll (parallax leve) e, ao puxar para baixo
+ * além do topo (borracha do iOS), estica a partir da borda de cima. Reduced motion = parado.
+ */
 export function useParallax(factor = 0.25, max = 40) {
   const reduce = useReducedMotion();
   const y = useSharedValue(0);
@@ -457,9 +632,23 @@ export function useParallax(factor = 0.25, max = 40) {
   });
   const style = useAnimatedStyle(() => {
     if (reduce) return { opacity: 1, transform: [{ translateY: 0 }] };
-    const v = Math.max(0, y.get());
-    // some antes de encostar na seção de baixo (sem sobrepor o título)
-    return { opacity: Math.max(0, 1 - v / 180), transform: [{ translateY: Math.min(v * factor, max) }] };
+    const raw = y.get();
+    if (raw < 0) {
+      // overscroll: cresce preso no topo, como a capa de um álbum no Music
+      const pull = Math.min(-raw, 160);
+      return {
+        opacity: 1,
+        transformOrigin: 'top',
+        transform: [{ translateY: 0 }, { scale: 1 + pull / 600 }],
+      };
+    }
+    const v = raw;
+    // some antes de encostar na seção de baixo (sem sobrepor o título) e recua um tiquinho
+    return {
+      opacity: Math.max(0, 1 - v / 180),
+      transformOrigin: 'top',
+      transform: [{ translateY: Math.min(v * factor, max) }, { scale: 1 - Math.min(v, 180) / 3600 }],
+    };
   });
   return { onScroll, style };
 }
@@ -468,12 +657,18 @@ export function useParallax(factor = 0.25, max = 40) {
 export function StampOnSelect({ active, children }) {
   const reduce = useReducedMotion();
   const scale = useSharedValue(1);
+  const mounted = React.useRef(false);
   useEffect(() => {
+    // só carimba quando vira o escolhido (não ao abrir a tela)
+    if (!mounted.current) {
+      mounted.current = true;
+      return undefined;
+    }
     if (!active || reduce) return undefined;
     scale.set(
       withSequence(
-        withTiming(motion.selectPulse, { duration: 90, easing: EASE_OUT }),
-        withTiming(1, { duration: 140, easing: EASE_OUT })
+        withTiming(motion.selectPulse, { duration: 110, easing: EASE_OUT }),
+        withSpring(1, motion.spring.bouncy)
       )
     );
     return () => cancelAnimation(scale);

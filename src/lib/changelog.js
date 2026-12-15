@@ -2,16 +2,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 /** DI-01: novidades mostradas uma vez depois de cada atualização (OTA ou APK). Trocar o id a cada release. */
 export const NEWS = {
-  id: '2.0-ota-1',
+  id: '2.0-ota-3',
   title: 'Novidades no cantinho',
   items: [
-    'Convite por link com chave forte — e dá pra trocar a chave em Ajustes.',
-    'Bolinha de sync que diz a verdade: enviando, sincronizado há Xs ou sem internet.',
-    'Se os dois editam o mesmo plano, título de um e hora do outro ficam os dois.',
-    'Pergunta do dia em decks (leves, apimentadas, futuro, memórias) e respostas antigas lado a lado.',
-    '"Quanto eu te conheço" e "Quando fica bom?" (votação de datas) no Cantinho+.',
-    'Aviso de "hora de sair" e botões Adiar 10 min / Feito nas notificações.',
-    '"Neste dia" na Home lembra o que vocês fizeram há 1 ano ou mais.',
+    'Apagou um plano sem querer? Aparece "Desfazer" por 6 segundos.',
+    'Pergunta do dia: a resposta vem num envelope — só abre quando os dois responderem.',
+    'A sugestão de programa agora muda com o tempo: chuva, calor ou frio.',
+    'Em Ajustes, "Buscar atualização" avisa se precisa baixar o app novo (APK).',
   ],
 };
 

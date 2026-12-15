@@ -1,6 +1,6 @@
 import React from 'react';
-import { Platform, StyleSheet, Switch, Text, View } from 'react-native';
-import { colors, space, type } from '../theme';
+import { Platform, Switch, Text, View } from 'react-native';
+import { colors, space, themedStyles, type } from '../theme';
 
 /**
  * Toggle sempre da marca (rose/cream).
@@ -29,7 +29,7 @@ export default function NativeSwitchRow({ label, value, onValueChange, hint }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -41,4 +41,4 @@ const styles = StyleSheet.create({
   copy: { flex: 1, minWidth: 0 },
   label: { ...type.label, color: colors.ink },
   hint: { ...type.meta, marginTop: 2, color: colors.muted },
-});
+}));

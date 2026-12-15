@@ -1,4 +1,4 @@
-import { codeFromInvite, formatCoupleCode, inviteLink, normalizeCoupleCode, STRONG_LEN } from './ids';
+import { codeFromInvite, formatCoupleCode, inviteLink, STRONG_LEN } from './ids';
 
 /**
  * Valida e explica código do casal em PT-BR acionável.
@@ -19,34 +19,22 @@ export function explainCoupleCode(raw) {
   if (invited.length === STRONG_LEN) return { ok: true, code: invited, message: '' };
 
   const digits = typed.toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (digits.length < 6) {
-    return {
-      ok: false,
-      code: normalizeCoupleCode(typed),
-      message: `Código incompleto — faltam ${6 - digits.length}. São 6 caracteres, tipo ABC-DEF.`,
-    };
-  }
-  if (digits.length > 6) {
+  // código curto (ABC-DEF): a chave saía do id público do doc na nuvem, então ninguém entra mais com ele
+  if (digits.length === 6) {
     return {
       ok: false,
       code: '',
-      message:
-        digits.length < STRONG_LEN
-          ? `Código forte incompleto — faltam ${STRONG_LEN - digits.length}. Melhor colar o link inteiro.`
-          : 'Sobrou algo a mais. Confere se colou só o link ou o código, sem mensagem junto.',
+      message: 'Esse é o código antigo, que não vale mais pra entrar. Pede o link novo pra outra pessoa.',
     };
   }
-
-  const code = normalizeCoupleCode(typed);
-  if (code.replace('-', '').length !== 6) {
-    return {
-      ok: false,
-      code: '',
-      message: 'Esse código não bate. Usa as 6 letras ou números que aparecem na tela do outro celular.',
-    };
-  }
-
-  return { ok: true, code, message: '' };
+  return {
+    ok: false,
+    code: '',
+    message:
+      digits.length < STRONG_LEN
+        ? `Código incompleto — faltam ${STRONG_LEN - digits.length}. Melhor colar o link inteiro.`
+        : 'Sobrou algo a mais. Confere se colou só o link ou o código, sem mensagem junto.',
+  };
 }
 
 export function explainPairNetworkError(err, otherName) {
@@ -54,9 +42,6 @@ export function explainPairNetworkError(err, otherName) {
   // AbortError do fetchJson (timeout) chegava cru: "This operation was aborted"
   if (/rede|network|offline|fetch|timeout|timed out|abort/i.test(raw)) {
     return `Sem internet agora. Conecta e tenta de novo — o código de ${otherName || 'vocês'} não muda.`;
-  }
-  if (/6 caract/i.test(raw)) {
-    return 'Código incompleto. São 6 caracteres, tipo ABC-DEF.';
   }
   return raw || `Não entrou no espaço. Confere o código com ${otherName || 'a outra pessoa'} e tenta outra vez.`;
 }

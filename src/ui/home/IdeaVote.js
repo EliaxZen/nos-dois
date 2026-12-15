@@ -1,7 +1,7 @@
 import React from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
 import { openEventForm } from '../../lib/navigate';
-import { colors, radius, space, type } from '../../theme';
+import { colors, radius, space, themedStyles, type } from '../../theme';
 import { PressableScale } from '../motion';
 
 const tapVerb = Platform.OS === 'web' ? 'Clique' : 'Toque';
@@ -43,7 +43,7 @@ export default function IdeaVote({ who, ideaTitle, ideaVote, selected, onVote })
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   voteRow: {
     backgroundColor: colors.blush,
     borderRadius: radius.lg,
@@ -67,7 +67,7 @@ const styles = StyleSheet.create({
   },
   voteBtnOn: { backgroundColor: colors.ink },
   voteText: { ...type.chip, color: colors.ink, fontWeight: '800' },
-  voteTextOn: { color: colors.white },
+  voteTextOn: { color: colors.inkOn },
   matchBtn: { minHeight: 44, justifyContent: 'center' },
   matchLink: { ...type.label, color: colors.roseDark, textDecorationLine: 'underline' },
-});
+}));

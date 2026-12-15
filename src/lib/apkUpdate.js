@@ -45,11 +45,11 @@ export async function checkForApkUpdate({ manual = false } = {}) {
     const release = await res.json();
     const tag = String((release && release.tag_name) || '');
     const asset = ((release && release.assets) || []).find((a) => /\.apk$/i.test(a.name || ''));
-    if (!asset || !isNewerVersion(tag, installedVersion())) return false;
+    if (!asset || !isNewerVersion(tag, installedVersion())) return manual ? 'uptodate' : false;
     if (!manual && skippedTag === tag) return false;
     const choice = await softDialog({
       title: 'Versão nova do app',
-      message: `A ${tag.replace(/^v/i, '')} chegou. Baixa aqui mesmo e o Android pede pra instalar por cima — nada se perde.`,
+      message: `A ${tag.replace(/^v/i, '')} chegou e mexe no app por dentro: esta versão precisa do APK novo (atualização rápida não chega nela). Baixa aqui mesmo e o Android pede pra instalar por cima — nada se perde.`,
       buttons: [
         { id: 'later', label: 'Depois', role: 'cancel' },
         { id: 'now', label: 'Baixar e instalar', role: 'primary' },

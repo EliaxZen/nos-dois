@@ -126,20 +126,22 @@ async function promptUpdate() {
 }
 
 export async function checkForOtaUpdate({ force = false } = {}) {
-  if (!canCheck() || checking || prompting) return;
-  if (!force && Date.now() < deferredUntil) return;
+  if (!canCheck() || checking || prompting) return false;
+  if (!force && Date.now() < deferredUntil) return false;
 
   checking = true;
   try {
     const result = await Updates.checkForUpdateAsync();
     if (result.isAvailable) {
       await promptUpdate();
+      return true;
     }
   } catch (_error) {
     // offline / servidor: silencioso
   } finally {
     checking = false;
   }
+  return false;
 }
 
 /** Checa ao abrir, em primeiro plano de tempos em tempos, e ao voltar do segundo plano. */

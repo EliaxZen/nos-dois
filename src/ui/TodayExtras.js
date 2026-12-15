@@ -1,8 +1,8 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { formatLong } from '../lib/dates';
-import { colors, radius, space, type } from '../theme';
+import { colors, hardShadow, radius, space, themedStyles, type } from '../theme';
 import { AlertLoader, BridgeLoader, IdeaLoader, MetaLoader } from './CuteLoaders';
 import { PressableScale } from './motion';
 
@@ -114,7 +114,7 @@ export default function TodayExtras({ extras, selected, isToday, onUseIdea, skyL
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   wrap: { gap: space.sm, marginTop: space.sm, marginBottom: space.md },
   row: {
     flexDirection: 'row',
@@ -137,23 +137,23 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     borderWidth: 2,
     borderColor: colors.line,
-    boxShadow: '4px 4px 0px #141210',
+    boxShadow: hardShadow(4),
     padding: space.lg,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,
   },
   ideaBody: { flex: 1, minWidth: 0, gap: 2 },
-  ideaKicker: { ...type.caption, color: colors.ink },
-  ideaTitle: { ...type.section, color: colors.ink },
-  ideaWhy: { ...type.meta, color: colors.ink },
-  ideaMeta: { ...type.caption, color: colors.ink, marginTop: space.xs },
+  ideaKicker: { ...type.caption, color: colors.onPop },
+  ideaTitle: { ...type.section, color: colors.onPop },
+  ideaWhy: { ...type.meta, color: colors.onPop },
+  ideaMeta: { ...type.caption, color: colors.onPop, marginTop: space.xs },
   ideaBtn: {
-    backgroundColor: colors.ink,
+    backgroundColor: colors.onPop,
     borderRadius: radius.md,
     paddingHorizontal: space.lg,
     minHeight: 44,
     justifyContent: 'center',
   },
   ideaBtnText: { ...type.label, color: colors.white, fontWeight: '700' },
-});
+}));

@@ -1,11 +1,11 @@
 import React from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { hapticSelect } from '../../lib/haptics';
 import { codeFingerprint, isStrongCode } from '../../lib/ids';
 import { openInfo, openSettings, openTogether } from '../../lib/navigate';
-import { colors, greeting, personName, radius, shadow, space, type } from '../../theme';
+import { colors, greeting, personName, radius, shadow, space, themedStyles, type } from '../../theme';
 import { QuoteLoader } from '../CuteLoaders';
 import { FadeIn } from '../motion';
 import { CoupleAvatars, StatusPill } from '../primitives';
@@ -38,7 +38,7 @@ export default function HomeHero({ who, compact, season, quotePending, softLine,
   return (
     <FadeIn>
       <LinearGradient
-        colors={[colors.gold, season.wash || colors.peach]}
+        colors={season.hero || [colors.gold, colors.peach]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={[styles.hero, compact && styles.heroCompact]}
@@ -102,7 +102,7 @@ export default function HomeHero({ who, compact, season, quotePending, softLine,
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   hero: {
     borderRadius: radius.xl,
     borderWidth: 2,
@@ -148,4 +148,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+}));

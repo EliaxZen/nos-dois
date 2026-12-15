@@ -94,7 +94,10 @@ Visual neo-brutalista pop: fundo papel creme, títulos em Bricolage Grotesque, c
 - **Brand:** `rose` / `roseDark` (Érica + CTA), `lilac` (Elias), `gold` (neutro do casal), `teal` (chips ativos)
 - **Feedback washes:** `alertSoft`, `okSoft`, `warnSoft` / `warnInk`, `roseLine` — nunca hex solto nas telas
 - **Feedback:** `danger`
-- **AA sólido:** branco nunca sobre `rose`/`lilac`/`gold` puros (3.4 / 3.6 / 2.3:1). Fundo sólido com texto branco usa `roseDark` / `lilacDark` / `goldDark` (`solidOf(cor)`); `roseDark` passa 4.5:1 em todos os washes.
+- **AA sólido:** branco nunca sobre `rose`/`lilac`/`gold` puros (3.4 / 3.6 / 2.3:1). Fundo sólido com texto branco usa `roseSolid` / `lilacSolid` / `goldSolid` / `tealSolid` / `dangerSolid` (`solidOf(cor)`). `roseDark`, `lilacDark`, `goldDark`, `teal`, `warnInk`, `danger` são cor de **texto/ícone** de destaque (clareiam no escuro).
+- **Sobre cor viva:** texto em cima de coral/amarelo/cobalto usa `onPop` (escuro nos dois temas); em cima de bloco `ink` usa `inkOn`.
+- **Tema escuro (VT-01):** `palettes.light` / `palettes.dark` em `src/theme/colors.js`, mesmas chaves. `colors.x` lê o tema ativo; estilos em `themedStyles(() => ({ … }))` (nunca `StyleSheet.create` com cor) e cada tela chama `useScheme()`. Modo por celular (Automático 19h–6h / Claro / Escuro) em `src/theme/scheme.js`. O teste de contraste em `tests/unit.mjs` cobre os dois temas.
+- **Tema da estação:** `src/lib/seasonTheme.js` (por casal, sincroniza) pinta topo da Home/Welcome, manchas do fundo (`Screen`) e marca-texto dos títulos; `useSeason()` dá os tons no tema ativo.
 - Manter a paleta warm; ao evoluir, refinar contraste e hierarquia — não trocar por dark/purple SaaS genérico.
 
 ## Typography
@@ -108,7 +111,7 @@ Mobile-first, portrait. Safe areas; cards empilhados; week strip e calendário c
 ## Elevation & Depth
 
 - Sombras em `boxShadow` (nativo + web), três níveis: `shadow.card`, `shadow.raised` (diálogo), `shadow.fab`
-- Sombra dura sem blur (`3px 3px 0 #141210`) + borda `line` 2px; nunca glow ou sombra difusa
+- Sombra dura sem blur (`3px 3px 0 <line>`, `hardShadow(n)`) + borda `line` 2px; no escuro a sombra é clara; nunca glow ou sombra difusa
 
 ## Shapes
 
@@ -129,7 +132,7 @@ Primitivos em `src/ui/primitives.js` e motion em `src/ui/motion.js`: Avatar, Cou
 - Manter PT-BR íntimo
 
 **Don't**
-- Substituir a paleta cream/rose por “AI purple gradient” ou dark mode sem pedido
+- Substituir a paleta cream/rose por “AI purple gradient”; o escuro é o papel escuro da própria marca, não um dark SaaS genérico
 - FAB genérico em toda tela; hamburger no lugar de navegação clara
 - Cards idênticos com sombra cinza genérica fora do sistema
 - Inter / Roboto forçados no web quando Segoe/System já definem a voz

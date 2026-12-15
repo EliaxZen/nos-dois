@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { formatLong } from '../lib/dates';
 import { addPhoto, fetchPhoto, flushPending, pendingPhotos, photosAvailable, removePhoto } from '../lib/photos';
-import { colors, personColor, personName, radius, space, type } from '../theme';
+import { colors, personColor, personName, radius, space, themedStyles, type } from '../theme';
 import { Button } from './primitives';
 import { softAlert, softConfirm } from './softDialogBus';
 
@@ -183,7 +183,7 @@ export default function MemoriesTimeline({ events, today, code, who, bag, update
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   month: { ...type.label, color: colors.ink, marginTop: space.md, textTransform: 'capitalize' },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm, marginTop: space.sm },
   dot: { width: 12, height: 12, borderRadius: radius.md, borderWidth: 2, borderColor: colors.ink, marginTop: 4 },
@@ -201,4 +201,4 @@ const styles = StyleSheet.create({
   title: { ...type.body, color: colors.ink },
   meta: { ...type.meta, marginTop: 2 },
   more: { marginTop: space.md },
-});
+}));

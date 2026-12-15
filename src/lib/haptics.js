@@ -8,14 +8,42 @@ export function setHapticsEnabled(value) {
   enabled = value !== false;
 }
 
+function run(fn) {
+  if (!enabled || Platform.OS === 'web') return;
+  try {
+    const out = fn();
+    if (out && out.catch) out.catch(() => {});
+  } catch (_error) {
+    // aparelho sem motor de vibração
+  }
+}
+
 /** Escolha (dia, chip, pessoa). */
 export function hapticSelect() {
-  if (!enabled || Platform.OS === 'web') return;
-  Haptics.selectionAsync().catch(() => {});
+  run(() => Haptics.selectionAsync());
 }
 
 /** Ação clara (confirmar, combinar, atualizar). */
 export function hapticTap() {
-  if (!enabled || Platform.OS === 'web') return;
-  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+  run(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light));
+}
+
+/** Toque macio: dedo encostou num botão principal, card levantou. */
+export function hapticSoft() {
+  run(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft));
+}
+
+/** Toque firme: long-press abriu menu, arraste passou do ponto de ação. */
+export function hapticRigid() {
+  run(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid));
+}
+
+/** Deu certo (plano salvo, voto contado). */
+export function hapticSuccess() {
+  run(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success));
+}
+
+/** Atenção (apagar, ação destrutiva). */
+export function hapticWarning() {
+  run(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning));
 }

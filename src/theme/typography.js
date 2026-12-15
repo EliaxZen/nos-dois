@@ -1,5 +1,5 @@
 import { Platform } from 'react-native';
-import { colors } from './colors';
+import { colors, themedTokens } from './colors';
 
 export const font = Platform.select({
   web: 'Segoe UI',
@@ -12,7 +12,8 @@ export const font = Platform.select({
 export const displayFont = 'BricolageGrotesque_800ExtraBold';
 export const displayFontBold = 'BricolageGrotesque_700Bold';
 
-export const type = {
+/** Escala de texto; a cor acompanha o tema ativo. */
+export const type = themedTokens(() => ({
   display: {
     fontFamily: displayFont,
     fontSize: 42,
@@ -112,4 +113,4 @@ export const type = {
     fontVariant: ['tabular-nums'],
     color: colors.ink,
   },
-};
+}));

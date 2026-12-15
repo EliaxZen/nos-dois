@@ -8,8 +8,21 @@ import { fetchAvatar, photosAvailable } from '../lib/photos';
 import { repeatLabel } from '../lib/options';
 import { syncLine } from '../lib/presence';
 import { subscribeCloudStatus } from '../lib/sync';
-import { colors, font, motion, people, personColor, radius, shadow, solidOf, space, type } from '../theme';
-import { FloatBreath, HeartLoader, PressableScale, PulseDot, SettleIn } from './motion';
+import {
+  colors,
+  font,
+  motion,
+  people,
+  personColor,
+  radius,
+  shadow,
+  solidOf,
+  space,
+  themedStyles,
+  type,
+} from '../theme';
+import { FloatBreath, HeartLoader, PressableScale, PulseDot, RollingText, SettleIn, StampOnSelect } from './motion';
+import { useSeason } from './useSeason';
 import { webPressStyle } from './webChrome';
 
 function breakLong(text) {
@@ -84,7 +97,7 @@ export function Avatar({ personId, size = 42 }) {
       <Text
         maxFontSizeMultiplier={1.2}
         // inicial proporcional ao círculo — não é um passo da escala de texto
-        style={{ color: colors.ink, fontWeight: '900', fontFamily: font, fontSize: size * 0.42 }}
+        style={{ color: colors.onPop, fontWeight: '900', fontFamily: font, fontSize: size * 0.42 }}
       >
         {person.initial}
       </Text>
@@ -131,7 +144,7 @@ export function CoupleAvatars({ size = 44 }) {
             },
           ]}
         >
-          <Ionicons name="heart" size={Math.max(8, heart - 7)} color={colors.roseDark} />
+          <Ionicons name="heart" size={Math.max(8, heart - 7)} color={colors.roseSolid} />
         </SettleIn>
       </View>
     </SettleIn>
@@ -142,28 +155,26 @@ export function CoupleAvatars({ size = 44 }) {
 export function Chip({ label, active, onPress, color = colors.teal, accessibilityHint }) {
   // Branco sobre rose/lilac/gold puro não passa AA — o chip ativo usa a versão sólida.
   const fill = solidOf(color);
+  // mola no toque + "carimbo" quando vira o escolhido (StampOnSelect)
   return (
-    <Pressable
-      onPress={(e) => {
-        if (!active) hapticSelect();
-        if (onPress) onPress(e);
-      }}
-      accessibilityRole="button"
-      accessibilityLabel={typeof label === 'string' ? label : undefined}
-      accessibilityHint={accessibilityHint}
-      accessibilityState={{ selected: !!active }}
-      {...webFocusable}
-      style={(state) => [
-        styles.chip,
-        state.pressed && !active && styles.chipPressed,
-        active && [{ backgroundColor: fill }, styles.chipOn],
-        webPressStyle(state),
-      ]}
-    >
-      <Text style={[styles.chipText, active && styles.chipTextOn]} numberOfLines={2}>
-        {label}
-      </Text>
-    </Pressable>
+    <StampOnSelect active={!!active}>
+      <PressableScale
+        center
+        onPress={(e) => {
+          if (!active) hapticSelect();
+          if (onPress) onPress(e);
+        }}
+        accessibilityRole="button"
+        accessibilityLabel={typeof label === 'string' ? label : undefined}
+        accessibilityHint={accessibilityHint}
+        accessibilityState={{ selected: !!active }}
+        style={[styles.chip, active && [{ backgroundColor: fill }, styles.chipOn]]}
+      >
+        <Text style={[styles.chipText, active && styles.chipTextOn]} numberOfLines={2}>
+          {label}
+        </Text>
+      </PressableScale>
+    </StampOnSelect>
   );
 }
 
@@ -183,17 +194,18 @@ export function ChipRow({ children, style, columns }) {
 }
 
 export function SectionTitle({ title, count }) {
+  const season = useSeason();
   return (
     <View style={styles.sectionRow}>
       <View style={styles.sectionTitleWrap}>
-        <View style={styles.sectionMark} />
+        <View style={[styles.sectionMark, { backgroundColor: season.mark }]} />
         <Text style={styles.sectionTitle} accessibilityRole="header" accessibilityLevel={2}>
           {title}
         </Text>
       </View>
       {count != null ? (
         <View style={styles.sectionBadge} accessible accessibilityLabel={`${count} planos`}>
-          <Text style={styles.sectionCount}>{count}</Text>
+          <RollingText value={count} style={styles.sectionCount} />
         </View>
       ) : null}
     </View>
@@ -301,16 +313,24 @@ export function ActionRow({
   );
 }
 
-const BUTTON = {
-  primary: { bg: colors.rose, fg: colors.ink, icon: colors.ink, border: colors.line },
-  teal: { bg: colors.teal, fg: colors.white, icon: colors.white, border: colors.line },
-  outline: { bg: colors.card, fg: colors.ink, icon: colors.ink, border: colors.line },
-  ghost: { bg: 'transparent', fg: colors.ink, icon: colors.ink, underline: true },
-  danger: { bg: colors.alertSoft, fg: colors.danger, icon: colors.danger, border: colors.line },
-};
+/** Cores de cada variante no tema ativo. */
+function buttonColors(variant) {
+  switch (variant) {
+    case 'teal':
+      return { bg: colors.tealSolid, fg: colors.white, icon: colors.white, border: colors.line };
+    case 'outline':
+      return { bg: colors.card, fg: colors.ink, icon: colors.ink, border: colors.line };
+    case 'ghost':
+      return { bg: 'transparent', fg: colors.ink, icon: colors.ink, underline: true };
+    case 'danger':
+      return { bg: colors.alertSoft, fg: colors.danger, icon: colors.danger, border: colors.line };
+    default:
+      return { bg: colors.rose, fg: colors.onPop, icon: colors.onPop, border: colors.line };
+  }
+}
 
 export function Button({ label, onPress, variant = 'primary', loading, icon, disabled, style }) {
-  const v = BUTTON[variant] || BUTTON.primary;
+  const v = buttonColors(variant);
   const busy = !!loading;
 
   return (
@@ -413,7 +433,7 @@ export function EmptyState({ icon = 'cafe-outline', title, text, actionLabel, on
           style={styles.emptyCta}
         >
           <View style={styles.buttonRow}>
-            <Ionicons name="heart" size={14} color={colors.ink} accessibilityElementsHidden />
+            <Ionicons name="heart" size={14} color={colors.onPop} accessibilityElementsHidden />
             <Text style={styles.emptyCtaText} numberOfLines={2}>
               {actionLabel}
             </Text>
@@ -424,7 +444,7 @@ export function EmptyState({ icon = 'cafe-outline', title, text, actionLabel, on
   );
 }
 
-export function EventCard({ item, onPress }) {
+export function EventCard({ item, onPress, onLongPress }) {
   if (!item) return null;
   const whoId = item.forWho === 'ambos' ? item.createdBy : item.forWho;
   const accent = personColor(item.forWho === 'ambos' ? 'ambos' : whoId);
@@ -437,6 +457,8 @@ export function EventCard({ item, onPress }) {
       accessibilityLabel={a11y}
       accessibilityHint="Abre para editar este plano"
       onPress={onPress}
+      onLongPress={onLongPress}
+      delayLongPress={380}
       scaleTo={motion.pressScaleSoft}
       style={[styles.card, shadow.card]}
     >
@@ -496,7 +518,7 @@ export function Fab({ label = 'Combinar', compact, onPress, style }) {
       center
     >
       <View style={[styles.fabInner, compact && styles.fabInnerCompact]}>
-        <Ionicons name="add" size={24} color={colors.ink} accessibilityElementsHidden />
+        <Ionicons name="add" size={24} color={colors.onPop} accessibilityElementsHidden />
         {compact ? null : <Text style={styles.fabText}>{label}</Text>}
       </View>
     </PressableScale>
@@ -505,7 +527,7 @@ export function Fab({ label = 'Combinar', compact, onPress, style }) {
 
 const hairline = StyleSheet.hairlineWidth;
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   couple: { flexDirection: 'row', alignItems: 'center', position: 'relative' },
   heartBadge: {
     position: 'absolute',
@@ -532,7 +554,7 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 1,
     height: 10,
-    backgroundColor: colors.gold,
+    backgroundColor: colors.mark,
     borderRadius: 2,
   },
   sectionTitle: { ...type.section },
@@ -546,8 +568,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: space.sm,
+    overflow: 'hidden', // o número rola por dentro
   },
-  sectionCount: { ...type.caption, color: colors.ink, fontWeight: '900', fontVariant: ['tabular-nums'] },
+  sectionCount: { ...type.caption, color: colors.onPop, fontWeight: '900', fontVariant: ['tabular-nums'] },
   setting: {
     marginTop: space.lg,
     backgroundColor: colors.card,
@@ -728,7 +751,7 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
     ...shadow.card,
   },
-  emptyCtaText: { ...type.label, color: colors.ink, fontWeight: '800', flexShrink: 1 },
+  emptyCtaText: { ...type.label, color: colors.onPop, fontWeight: '800', flexShrink: 1 },
   card: {
     borderRadius: radius.md,
     backgroundColor: colors.card,
@@ -788,5 +811,5 @@ const styles = StyleSheet.create({
     paddingRight: space.lg,
     height: 56,
   },
-  fabText: { ...type.button, color: colors.ink },
-});
+  fabText: { ...type.button, color: colors.onPop },
+}));

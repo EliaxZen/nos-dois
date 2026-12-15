@@ -80,11 +80,38 @@ export function describeWeather(code) {
   return { kind: 'cloud', icon: 'partly-sunny-outline', label: 'Tempo instável' };
 }
 
-export function planTip(day) {
+/** CL-01: sugestão de encontro pelo tempo; `seed` (a data) alterna entre as opções do mesmo tipo de dia. */
+export function planTip(day, seed = '') {
   if (!day) return '';
-  if (day.kind === 'storm') return 'Trovoada no radar: melhor filme, jantar em casa ou café.';
-  if (day.kind === 'rain' || (day.rainChance || 0) >= 60) return 'Dia de chuva: filme, pizza ou um plano indoor.';
-  if (day.kind === 'sun') return 'Sol: passeio, parque ou almoço na rua.';
+  const pick = (options) => {
+    const text = String(seed);
+    let sum = 0;
+    for (let i = 0; i < text.length; i += 1) sum += text.charCodeAt(i);
+    return options[sum % options.length];
+  };
+  if (day.kind === 'storm') {
+    return pick([
+      'Trovoada no radar: melhor filme, jantar em casa ou café.',
+      'Trovoada no radar: maratona de série com pipoca?',
+    ]);
+  }
+  if (day.kind === 'rain' || (day.rainChance || 0) >= 60) {
+    return pick([
+      'Vai chover: cinema, pizza ou um plano indoor.',
+      'Dia de chuva: filme, café ou jogo de tabuleiro.',
+      'Chuva à vista: cozinhar juntos ou um museu?',
+    ]);
+  }
+  if (day.kind === 'sun') {
+    if ((day.max || 0) >= 32) {
+      return pick(['Sol e calor: sorvete, piscina ou um plano na sombra.', 'Sol forte: pôr do sol com algo gelado?']);
+    }
+    if (day.max != null && day.max <= 16) {
+      return pick(['Sol com frio: caminhada de casaco e chocolate quente.', 'Sol fresquinho: piquenique agasalhado?']);
+    }
+    return pick(['Sol: passeio, parque ou almoço na rua.', 'Sol: bike, praça ou um café ao ar livre.']);
+  }
+  if (day.max != null && day.max <= 16) return 'Friozinho: fondue, sopa ou filme debaixo do cobertor.';
   return 'Clima ok: serve tanto rua quanto sofá.';
 }
 
@@ -200,7 +227,7 @@ function parseQuote(raw) {
   const parsed = (() => {
     try {
       return JSON.parse(raw);
-    } catch (error) {
+    } catch {
       return null;
     }
   })();

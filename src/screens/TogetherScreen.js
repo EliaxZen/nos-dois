@@ -1,14 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Platform, Share, StyleSheet, Text, View } from 'react-native';
+import { Platform, Share, Text, View } from 'react-native';
 import { useApp } from '../context/AppContext';
 import { daysUntil, newCapsule, newList, newMilestone, newWish, nextMilestone } from '../lib/coupleBag';
 import { todayISO, formatLong, isValidISODate, visibleItems } from '../lib/dates';
 import { freeTogetherDays } from '../lib/freeSlots';
 import { eventsToIcs } from '../lib/ics';
 import { openEventForm } from '../lib/navigate';
-import { seasonAccent } from '../lib/seasonTheme';
+import { milestoneToday } from '../lib/seasonTheme';
 import { uid } from '../lib/ids';
-import { colors, personName, radius, space, type } from '../theme';
+import { colors, personName, radius, space, themedStyles, type } from '../theme';
 import { Screen } from '../ui/layout';
 import { Celebrate } from '../ui/motion';
 import MemoriesTimeline from '../ui/MemoriesTimeline';
@@ -18,6 +18,9 @@ import QuizCard from '../ui/together/QuizCard';
 import DatePolls from '../ui/together/DatePolls';
 import { Button, Chip, ChipRow, SettingBlock } from '../ui/primitives';
 import { softAlert, softConfirm } from '../ui/softDialogBus';
+import { useScheme } from '../theme/scheme';
+import SeasonPicker from '../ui/together/SeasonPicker';
+import { useSeason } from '../ui/useSeason';
 
 function Section({ icon = 'heart-outline', title, text, children }) {
   return (
@@ -28,6 +31,7 @@ function Section({ icon = 'heart-outline', title, text, children }) {
 }
 
 export default function TogetherScreen() {
+  useScheme(); // re-pinta a tela quando o tema claro/escuro troca
   const { who, events, bag, updateBag, upsertEvent, coupleCode } = useApp();
   const today = todayISO();
   const [listName, setListName] = useState('');
@@ -56,7 +60,8 @@ export default function TogetherScreen() {
   const until = milestone ? daysUntil(milestone.date, today) : null;
   // Expande repetições: plano semanal/fim de semana também ocupa o dia.
   const freeDays = freeTogetherDays(visibleItems(events), today, 10).slice(0, 4);
-  const season = seasonAccent(bag.seasonTheme);
+  const season = useSeason();
+  const specialToday = milestoneToday(bag.milestones);
   const matches = Object.entries(bag.ideaVotes || {})
     .filter(([, v]) => v && v.elias === 'like' && v.erica === 'like')
     .map(([key]) => key);
@@ -454,18 +459,16 @@ export default function TogetherScreen() {
         <MemoriesTimeline events={events} today={today} code={coupleCode} who={who} bag={bag} updateBag={updateBag} />
       </Section>
 
-      <Section icon="color-palette-outline" title="Tema da estação" text={`Agora: ${season.label}`}>
-        <ChipRow>
-          {['auto', 'summer', 'autumn', 'winter', 'spring', 'anniversary'].map((key) => (
-            <Chip
-              key={key}
-              label={key === 'auto' ? 'auto' : seasonAccent(key).label}
-              active={(bag.seasonTheme || 'auto') === key}
-              onPress={() => updateBag((prev) => ({ ...prev, seasonTheme: key, seasonUpdatedAt: Date.now() }))}
-              color={colors.rose}
-            />
-          ))}
-        </ChipRow>
+      <Section
+        icon="color-palette-outline"
+        title="Tema da estação"
+        text={
+          specialToday && (bag.seasonTheme || 'auto') === 'auto'
+            ? `Hoje é ${specialToday.title}: o app está no tema "nosso dia".`
+            : `Pinta o topo, o fundo e os títulos pros dois. Agora: ${season.label}.`
+        }
+      >
+        <SeasonPicker bag={bag} updateBag={updateBag} />
       </Section>
 
       <Section
@@ -508,7 +511,7 @@ export default function TogetherScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   lead: { ...type.bodyMuted, marginTop: space.sm, marginBottom: space.xs },
   inputGap: { marginTop: space.md },
   btnGap: { marginTop: space.md },
@@ -521,4 +524,4 @@ const styles = StyleSheet.create({
     gap: space.sm,
   },
   cardTitle: { ...type.label, color: colors.ink },
-});
+}));

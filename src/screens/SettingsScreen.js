@@ -13,10 +13,11 @@ import { enableGeoReminders } from '../lib/geofence';
 import { lookupCep, requestPreciseLocation } from '../lib/location';
 import { requestNotificationPermission } from '../lib/notifications';
 import { notificationStatusLine } from '../lib/notifyStatus';
+import { checkForApkUpdate } from '../lib/apkUpdate';
 import { checkForOtaUpdate } from '../lib/otaUpdate';
 import { clearAvatar, photosAvailable, setAvatar } from '../lib/photos';
 import { REPEAT_OPTIONS, WEEKEND_OPTIONS } from '../lib/options';
-import { colors, otherPerson, personName, radius, space, type } from '../theme';
+import { colors, hardShadow, otherPerson, palettes, personName, radius, space, themedStyles, type } from '../theme';
 import { Screen, useLayout } from '../ui/layout';
 import { FadeIn, HeartLoader, PressableScale } from '../ui/motion';
 import NativePicker from '../ui/NativePicker';
@@ -24,6 +25,7 @@ import NativeSwitchRow from '../ui/NativeSwitchRow';
 import ThemedTextInput from '../ui/ThemedTextInput';
 import { ActionRow, Avatar, Chip, ChipRow, CoupleAvatars, Group, SettingBlock } from '../ui/primitives';
 import { softAlert, softConfirm, softDialog } from '../ui/softDialogBus';
+import { THEME_MODES, useScheme, useThemeMode } from '../theme/scheme';
 
 function formatCep(value) {
   const digits = String(value || '')
@@ -38,6 +40,8 @@ function GroupLabel({ children }) {
 }
 
 export default function SettingsScreen() {
+  const [themeMode, setThemeMode] = useThemeMode();
+  useScheme(); // re-pinta a tela quando o tema claro/escuro troca
   const {
     who,
     coupleCode,
@@ -310,6 +314,25 @@ export default function SettingsScreen() {
           }}
         />
       </Group>
+
+      <GroupLabel>Aparência neste celular</GroupLabel>
+      <SettingBlock
+        icon="contrast-outline"
+        title="Claro ou escuro"
+        text={`${(THEME_MODES.find((m) => m.id === themeMode) || THEME_MODES[0]).hint}. Cada celular escolhe o seu; o tema da estação fica no Cantinho+.`}
+      >
+        <ChipRow style={styles.chips} columns={3}>
+          {THEME_MODES.map((m) => (
+            <Chip
+              key={m.id}
+              label={m.label}
+              active={themeMode === m.id}
+              onPress={() => setThemeMode(m.id)}
+              color={colors.teal}
+            />
+          ))}
+        </ChipRow>
+      </SettingBlock>
 
       <GroupLabel>Avisos neste celular</GroupLabel>
       <Group>
@@ -621,7 +644,11 @@ export default function SettingsScreen() {
             if (checkingOta) return;
             setCheckingOta(true);
             try {
-              await checkForOtaUpdate({ force: true });
+              // DI-04: sem OTA, vê se há APK novo (OTA não chega em versão com runtime diferente)
+              const ota = await checkForOtaUpdate({ force: true });
+              if (!ota && (await checkForApkUpdate({ manual: true })) === 'uptodate') {
+                await softAlert('Tudo em dia', 'Este celular já está na versão mais nova do Nós Dois.');
+              }
             } catch (_error) {
               await softAlert('Não achou atualização', 'Confere a internet e tenta de novo daqui a pouco.');
             } finally {
@@ -652,7 +679,7 @@ export default function SettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   head: { paddingTop: space.sm, paddingBottom: space.sm },
   title: { ...type.title, marginTop: space.md },
   sub: { ...type.bodyMuted, marginTop: space.sm },
@@ -679,10 +706,13 @@ const styles = StyleSheet.create({
     marginLeft: space.xs,
   },
   groupGap: { marginTop: space.md },
+  // bloco do código: sempre escuro (como um cartão), sombra coral
   codeBox: {
-    backgroundColor: colors.ink,
+    backgroundColor: colors.codeBg,
+    borderWidth: 2,
+    borderColor: colors.line,
     borderRadius: radius.xl,
-    boxShadow: '6px 6px 0px #FF6B57',
+    boxShadow: hardShadow(6, colors.rose),
     marginRight: 6,
     paddingVertical: space.xl,
     paddingHorizontal: space.lg,
@@ -690,8 +720,14 @@ const styles = StyleSheet.create({
   },
   code: { ...type.code, color: colors.gold, textAlign: 'center' },
   codeCompact: { fontSize: 30, lineHeight: 36, letterSpacing: 2 },
-  codeHint: { ...type.meta, marginTop: space.sm, color: colors.okSoft, textAlign: 'center' },
-  presenceHint: { ...type.meta, marginTop: space.xs, color: colors.peach, fontWeight: '600', textAlign: 'center' },
+  codeHint: { ...type.meta, marginTop: space.sm, color: palettes.light.okSoft, textAlign: 'center' },
+  presenceHint: {
+    ...type.meta,
+    marginTop: space.xs,
+    color: palettes.light.peach,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
   notifyStatus: { ...type.meta, marginTop: space.sm, marginLeft: space.xs, color: colors.teal, fontWeight: '600' },
   notifyStatusWarn: { color: colors.warnInk },
   chips: { marginTop: space.md },
@@ -705,4 +741,4 @@ const styles = StyleSheet.create({
   locatingRow: { marginTop: space.md, flexDirection: 'row', alignItems: 'center', gap: space.sm },
   locatingText: { ...type.meta, flex: 1, flexShrink: 1 },
   inputGap: { marginTop: space.md },
-});
+}));

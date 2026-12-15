@@ -41,8 +41,9 @@ const AppContext = createContext(null);
 
 function validCode(raw) {
   const code = normalizeCoupleCode(raw);
-  if (!isStrongCode(code) && code.replace('-', '').length !== 6) {
-    throw new Error('Código incompleto. Cola o link de convite ou o código inteiro.');
+  // só o código forte entra; casal já pareado no curto segue funcionando (não passa por aqui)
+  if (!isStrongCode(code)) {
+    throw new Error('Esse código não vale. Cola o link de convite inteiro.');
   }
   return code;
 }
@@ -143,6 +144,8 @@ export function AppProvider({ children }) {
     return () => {
       alive = false;
     };
+    // roda só na primeira vez que o app fica pronto (pede permissões uma vez)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
 
   useEffect(() => {
@@ -246,7 +249,7 @@ export function AppProvider({ children }) {
     setCoupleCode(nextCode);
     try {
       await AsyncStorage.setItem(PROFILE_KEY, JSON.stringify(profilePayload(nextWho, nextCode, city, prefs)));
-    } catch (error) {
+    } catch {
       // perfil fica na memória mesmo se o storage falhar
     }
   };
@@ -367,7 +370,7 @@ export function AppProvider({ children }) {
         }
         try {
           await removeEvent(coupleCode, eventId);
-        } catch (error) {
+        } catch {
           throw new Error('Não deu para apagar. Tenta de novo em alguns segundos.');
         }
       },
@@ -408,6 +411,8 @@ export function AppProvider({ children }) {
         return { ...(result || {}), pushed: !!pushed };
       },
     }),
+    // persistProfile só usa setters estáveis; as deps abaixo cobrem o que ele lê
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [ready, who, coupleCode, events, saving, syncStatus, presence, bag, city, prefs]
   );
 

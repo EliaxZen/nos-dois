@@ -129,7 +129,7 @@ async function webGeo() {
         () => resolve(null),
         { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }
       );
-    } catch (error) {
+    } catch {
       resolve(null);
     }
   });
@@ -157,7 +157,7 @@ export async function requestPreciseLocation() {
     const lon = asCoord(pos && pos.coords && pos.coords.longitude);
     if (lat == null || lon == null) return null;
     return reversePlace(lat, lon);
-  } catch (error) {
+  } catch {
     return null;
   }
 }

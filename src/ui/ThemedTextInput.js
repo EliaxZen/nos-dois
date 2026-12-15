@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { StyleSheet, TextInput } from 'react-native';
-import { colors, radius, space, type } from '../theme';
+import { TextInput } from 'react-native';
+import { colors, getScheme, radius, space, themedStyles, type } from '../theme';
 
 /**
  * TextInput cream/rose — não herda azul/escuro do modo noturno.
@@ -17,6 +17,7 @@ export default function ThemedTextInput({ style, placeholderTextColor, variant, 
       underlineColorAndroid="transparent"
       selectionColor={colors.rose}
       cursorColor={colors.roseDark}
+      keyboardAppearance={getScheme()}
       onFocus={(event) => {
         setFocused(true);
         if (onFocus) onFocus(event);
@@ -39,7 +40,7 @@ export default function ThemedTextInput({ style, placeholderTextColor, variant, 
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   field: {
     ...type.body,
     backgroundColor: colors.card,
@@ -62,4 +63,4 @@ const styles = StyleSheet.create({
   area: { minHeight: 96, textAlignVertical: 'top' },
   focused: { backgroundColor: colors.soft, boxShadow: '3px 3px 0px #FF6B57' },
   invalid: { borderColor: colors.danger },
-});
+}));

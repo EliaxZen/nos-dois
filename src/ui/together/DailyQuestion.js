@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { dailyStreak } from '../../lib/coupleBag';
 import { answeredHistory, QUESTION_DECKS, questionOfDay } from '../../lib/dailyQuestions';
 import { formatLong } from '../../lib/dates';
-import { colors, otherPerson, personColor, personName, radius, space, type } from '../../theme';
+import { colors, otherPerson, personColor, personName, radius, space, themedStyles, type } from '../../theme';
 import ThemedTextInput from '../ThemedTextInput';
-import { Celebrate } from '../motion';
+import { Celebrate, FadeIn } from '../motion';
 import { Button, Chip, ChipRow, SettingBlock } from '../primitives';
 import { softAlert } from '../softDialogBus';
 
@@ -16,6 +16,7 @@ export default function DailyQuestion({ who, bag, updateBag, today }) {
   const other = otherPerson(who);
   const [draft, setDraft] = useState('');
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [opened, setOpened] = useState(false);
   const deck = (bag.qDeck && bag.qDeck.id) || 'leves';
   // dailyQ (formato antigo, só hoje) entra por baixo do dailyLog pra não perder resposta de versão velha
   const legacy = (bag.dailyQ && bag.dailyQ.date === today && bag.dailyQ.answers) || {};
@@ -96,11 +97,26 @@ export default function DailyQuestion({ who, bag, updateBag, today }) {
       )}
       <Celebrate when={both && STREAK_MARKS.includes(streak)} replayKey={`streak-${today}-${streak}`} />
       {both ? (
-        <Text style={styles.reveal}>
-          {other.name}: {theirs.text}
-        </Text>
+        opened ? (
+          <FadeIn>
+            <Text style={styles.reveal}>
+              {other.name}: {theirs.text}
+            </Text>
+          </FadeIn>
+        ) : (
+          <Pressable
+            style={styles.envelope}
+            accessibilityRole="button"
+            accessibilityLabel={`Abrir a resposta de ${other.name}`}
+            onPress={() => setOpened(true)}
+          >
+            <Text style={styles.envelopeText}>✉️ Os dois responderam — toque pra abrir a resposta de {other.name}</Text>
+          </Pressable>
+        )
       ) : mine ? (
-        <Text style={styles.meta}>Esperando {other.name} responder pra revelar.</Text>
+        <Text style={styles.meta}>✉️ Envelope fechado — esperando {other.name} responder pra revelar.</Text>
+      ) : theirs ? (
+        <Text style={styles.meta}>✉️ {other.name} já respondeu. Responde pra abrir o envelope.</Text>
       ) : null}
       <Button
         variant="ghost"
@@ -129,10 +145,21 @@ export default function DailyQuestion({ who, bag, updateBag, today }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   meta: { ...type.meta, marginTop: space.sm },
   streak: { ...type.label, color: colors.ink, marginTop: space.sm },
   reveal: { ...type.body, marginTop: space.sm, color: colors.roseDark, fontWeight: '600' },
+  envelope: {
+    marginTop: space.sm,
+    minHeight: 48,
+    justifyContent: 'center',
+    padding: space.md,
+    borderRadius: radius.md,
+    borderWidth: 2,
+    borderColor: colors.line,
+    backgroundColor: colors.warnSoft,
+  },
+  envelopeText: { ...type.label, color: colors.ink },
   inputGap: { marginTop: space.sm },
   btnGap: { marginTop: space.sm },
   histCard: {
@@ -156,4 +183,4 @@ const styles = StyleSheet.create({
   },
   sideWho: { ...type.caption },
   sideText: { ...type.body, marginTop: 2 },
-});
+}));

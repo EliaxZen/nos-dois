@@ -1,15 +1,17 @@
 import React, { useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { Calendar } from 'react-native-calendars';
 import { Ionicons } from '@expo/vector-icons';
 import { hapticSelect } from '../lib/haptics';
-import { colors, displayFontBold, font, radius, space } from '../theme';
+import { colors, displayFontBold, font, radius, space, themedStyles } from '../theme';
+import { useScheme } from '../theme/scheme';
 import './calendarLocale';
 import { FadeIn, MorphView, PressableScale } from './motion';
 import WeekStrip from './WeekStrip';
 
 /** Faixa de 10 dias com alternância para o mês completo. Mesma API do WeekStrip. */
 export default function DayPicker({ selected, onSelect, marks = [], weather = {} }) {
+  const scheme = useScheme();
   const [month, setMonth] = useState(false);
 
   const markedDates = useMemo(() => {
@@ -17,9 +19,11 @@ export default function DayPicker({ selected, onSelect, marks = [], weather = {}
     marks.forEach((iso) => {
       out[iso] = { marked: true, dotColor: colors.roseDark };
     });
-    out[selected] = { ...out[selected], selected: true, selectedColor: colors.ink };
+    out[selected] = { ...out[selected], selected: true, selectedColor: colors.ink, selectedTextColor: colors.inkOn };
     return out;
-  }, [marks, selected]);
+    // scheme: as cores das marcas são do tema ativo
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [marks, selected, scheme]);
 
   return (
     <View>
@@ -53,6 +57,7 @@ export default function DayPicker({ selected, onSelect, marks = [], weather = {}
           <FadeIn key="month">
             <View style={styles.calendarWrap}>
               <Calendar
+                key={scheme}
                 current={selected}
                 onDayPress={(day) => {
                   if (!day || !day.dateString) return;
@@ -65,16 +70,16 @@ export default function DayPicker({ selected, onSelect, marks = [], weather = {}
                   backgroundColor: colors.card,
                   calendarBackground: colors.card,
                   selectedDayBackgroundColor: colors.ink,
-                  selectedDayTextColor: colors.white,
+                  selectedDayTextColor: colors.inkOn,
                   todayTextColor: colors.roseDark,
                   todayBackgroundColor: colors.blush,
                   arrowColor: colors.ink,
                   monthTextColor: colors.ink,
                   textSectionTitleColor: colors.muted,
                   dayTextColor: colors.ink,
-                  textDisabledColor: colors.border,
+                  textDisabledColor: colors.disabledInk,
                   dotColor: colors.roseDark,
-                  selectedDotColor: colors.white,
+                  selectedDotColor: colors.inkOn,
                   textDayFontFamily: font,
                   textMonthFontFamily: displayFontBold,
                   textDayHeaderFontFamily: font,
@@ -96,7 +101,7 @@ export default function DayPicker({ selected, onSelect, marks = [], weather = {}
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   bar: { alignItems: 'flex-end', marginBottom: space.xs },
   morph: { overflow: 'hidden' },
   pill: {
@@ -119,4 +124,4 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     paddingBottom: space.xs,
   },
-});
+}));

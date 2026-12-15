@@ -1,15 +1,19 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { hapticSelect } from '../lib/haptics';
 import { useApp } from '../context/AppContext';
-import { colors, people, radius, space, type } from '../theme';
+import { colors, hardShadow, people, radius, space, themedStyles, type } from '../theme';
 import { Screen, useLayout } from '../ui/layout';
 import { FadeIn, PressableScale, ScreenExit } from '../ui/motion';
 import { Avatar, CoupleAvatars } from '../ui/primitives';
+import { useScheme } from '../theme/scheme';
+import { useSeason } from '../ui/useSeason';
 
 export default function WelcomeScreen() {
+  useScheme(); // re-pinta a tela quando o tema claro/escuro troca
+  const season = useSeason();
   const { ready, chooseWho, who, coupleCode } = useApp();
   const { compact } = useLayout();
   const router = useRouter();
@@ -46,7 +50,7 @@ export default function WelcomeScreen() {
       <Screen scroll>
         <FadeIn>
           <LinearGradient
-            colors={[colors.gold, colors.peach]}
+            colors={season.hero}
             start={{ x: 0.1, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={[styles.hero, compact && styles.heroCompact]}
@@ -90,12 +94,12 @@ export default function WelcomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   hero: {
     borderRadius: radius.xl,
     borderWidth: 2,
     borderColor: colors.line,
-    boxShadow: '6px 6px 0px #141210',
+    boxShadow: hardShadow(6),
     marginRight: 6,
     paddingTop: space.xxl,
     paddingBottom: space.xl,
@@ -124,11 +128,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderWidth: 2,
     borderColor: colors.line,
-    boxShadow: '4px 4px 0px #141210',
+    boxShadow: hardShadow(4),
     minHeight: 176,
     justifyContent: 'center',
     flex: 1,
   },
-  name: { ...type.titleSm, marginTop: space.md },
-  hint: { ...type.meta, color: colors.ink, marginTop: space.xs, fontWeight: '700' },
-});
+  name: { ...type.titleSm, color: colors.onPop, marginTop: space.md },
+  hint: { ...type.meta, color: colors.onPop, marginTop: space.xs, fontWeight: '700' },
+}));
